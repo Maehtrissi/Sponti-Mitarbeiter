@@ -54,6 +54,8 @@ export default function IndependentCRM({request=serverApi,storageLabel='Eigene D
   const [contacts,setContacts] = useState<Contact[]>([]);
   const [tasks,setTasks] = useState<Task[]>([]);
   const [tab,setTab] = useState('Übersicht');
+  // Meldungen gehören zum Bereich, in dem sie entstanden sind: beim Tab-Wechsel ausblenden.
+  useEffect(()=>{setError('');setNotice('');},[tab]);
   const [sortMode,setSortMode] = useState<'new'|'name'>('new');
   const [expandedNav,setExpandedNav] = useState<string|null>(null);
   const [courseContext,setCourseContext]=useState<CourseContext>({});
