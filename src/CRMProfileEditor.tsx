@@ -22,8 +22,9 @@ const provider:Field[]=[
  {key:'internal_notes',label:'Interne Notizen',type:'textarea'},
  {key:'commission_override_percent',label:'Sonderprovision in % (leer = Standard)'}
 ];
-const categories=[['yoga-wellness','Yoga & Wellness'],['kochen-geniessen','Kochen & Geniessen'],['kunst-handwerk','Kunst & Handwerk'],['fotografie-design','Fotografie & Design'],['tanz-bewegung','Tanz & Bewegung'],['natur-draussen','Natur & Draussen']];
-const regions=[['schweiz','Ganze Schweiz'],['zug','Zug'],['zuerich','Zürich'],['luzern','Luzern'],['schwyz','Schwyz'],['aargau','Aargau'],['andere','Andere Regionen']];
+// Gleich wie im Kundenprofil auf der Website (profil.html)
+const categories=[['yoga-wellness','Yoga & Meditation'],['pilates-barre','Pilates & Barre'],['fitness-spinning','Fitness & Spinning'],['tanz-bewegung','Tanz'],['kunst-handwerk','Töpfern & Kreatives']];
+const regions=[['schweiz','Ganze Schweiz'],['zug','Zug'],['zuerich','Zürich'],['luzern','Luzern'],['aargau','Aargau'],['andere','Andere Regionen']];
 const days=[['mo','Montag'],['di','Dienstag'],['mi','Mittwoch'],['do','Donnerstag'],['fr','Freitag'],['sa','Samstag'],['so','Sonntag']];
 const times=[['morning','Vormittag'],['afternoon','Nachmittag'],['evening','Abend']];
 function string(value:unknown){return typeof value==='string'?value:''}
@@ -32,8 +33,8 @@ function checkboxes(title:string,key:string,options:string[][],state:Record<stri
  const allLabels:Record<string,string>={categories:'Alle möglichen Kurse',regions:'Ganze Schweiz / alle Regionen',preferred_days:'Alle Wochentage',preferred_times:'Alle Tageszeiten'};
  const allSelected=options.every(([value])=>selected.includes(value)) || (key==='regions'&&selected.includes('schweiz'));
  return <fieldset className="crm-profile-checks"><legend>{title}</legend><div>
-  <label><input type="checkbox" checked={allSelected} onChange={e=>setState({...state,[key]:e.target.checked?(key==='regions'?['schweiz']:options.map(([value])=>value)):[]})}/><strong>{allLabels[key]||'Alle'}</strong></label>
-  {options.filter(([value])=>!(key==='regions'&&value==='schweiz')).map(([value,label])=><label key={value}><input type="checkbox" checked={selected.includes(value)||(key==='regions'&&selected.includes('schweiz'))} onChange={e=>setState({...state,[key]:e.target.checked?[...selected.filter(s=>s!=='schweiz'),value]:selected.filter(s=>s!==value&&s!=='schweiz')})}/>{label}</label>)}
+  <label className="crm-chip crm-chip-all"><input type="checkbox" checked={allSelected} onChange={e=>setState({...state,[key]:e.target.checked?(key==='regions'?['schweiz']:options.map(([value])=>value)):[]})}/><strong>{allLabels[key]||'Alle'}</strong></label>
+  {options.filter(([value])=>!(key==='regions'&&value==='schweiz')).map(([value,label])=><label key={value} className="crm-chip"><input type="checkbox" checked={selected.includes(value)||(key==='regions'&&selected.includes('schweiz'))} onChange={e=>setState({...state,[key]:e.target.checked?[...selected.filter(s=>s!=='schweiz'),value]:selected.filter(s=>s!==value&&s!=='schweiz')})}/>{label}</label>)}
  </div></fieldset>;
 }
 export default function CRMProfileEditor({contactId,kind,onSaved}:Props){

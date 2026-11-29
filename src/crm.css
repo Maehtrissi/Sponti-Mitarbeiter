@@ -639,3 +639,16 @@
 .crm.workspace .crm-contact-list .crm-contact-main:hover:not(:disabled){background:transparent;color:inherit}
 .crm.workspace .crm-contact-list .crm-contact-actions button{height:34px;padding:0 12px;font-size:12px}
 @media(max-width:760px){.crm.workspace .crm-contact-list .crm-contact-main{flex:1 1 100%;padding:12px 12px 6px}.crm.workspace .crm-contact-list .crm-contact-actions{padding:0 12px 4px 58px}}
+/* Profil-Präferenzen als runde Auswahl-Chips */
+.crm .crm-profile-editor .crm-profile-checks{margin:0;padding:16px 0;border-top:1px solid #e6ece3}
+.crm .crm-profile-editor .crm-profile-checks:first-of-type{border-top:0}
+.crm .crm-profile-editor .crm-profile-checks legend{float:left;width:100%;margin:0 0 10px;padding:0;font-size:13px;font-weight:700;color:#19342d}
+.crm .crm-profile-editor .crm-profile-checks>div{clear:both;display:flex;flex-wrap:wrap;gap:8px}
+.crm .crm-profile-editor .crm-profile-checks label.crm-chip{position:relative;display:inline-flex;align-items:center;gap:6px;margin:0;padding:8px 15px;border:1px solid #d3ddd4;border-radius:999px;background:#fff;color:#2c4a40;font-size:13px;font-weight:600;line-height:1.2;cursor:pointer;transition:background .15s,border-color .15s,color .15s;user-select:none}
+.crm .crm-profile-editor .crm-profile-checks label.crm-chip input{position:absolute;opacity:0;width:1px;height:1px;margin:0;pointer-events:none}
+.crm .crm-profile-editor .crm-profile-checks label.crm-chip strong{font-weight:700}
+.crm .crm-profile-editor .crm-profile-checks label.crm-chip:hover{border-color:#244f3d;background:#f4f8f1}
+.crm .crm-profile-editor .crm-profile-checks label.crm-chip-all{border-style:dashed}
+.crm .crm-profile-editor .crm-profile-checks label.crm-chip:has(input:checked){background:#244f3d;border-color:#244f3d;border-style:solid;color:#fff}
+.crm .crm-profile-editor .crm-profile-checks label.crm-chip:has(input:checked)::before{content:"";width:12px;height:7px;border-left:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(-45deg) translate(1px,-2px)}
+.crm .crm-profile-editor .crm-profile-checks label.crm-chip:has(input:focus-visible){outline:2px solid #fa7a34;outline-offset:2px}
