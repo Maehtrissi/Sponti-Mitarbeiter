@@ -503,6 +503,15 @@ export type Database = {
     Functions: {
       crm_cancel_free_booking: { Args: { p_booking_id: string }; Returns: boolean }
       crm_cancel_booking_without_refund: { Args: { p_booking_id: string }; Returns: boolean }
+      crm_email_log: {
+        Args: { p_limit?: number }
+        Returns: { source: string; kind: string; recipient: string | null; status: string; attempts: number; created_at: string; sent_at: string | null; last_error: string | null }[]
+      }
+      crm_provider_consents: {
+        Args: never
+        Returns: { provider_id: string; commission_consented_at: string | null; commission_policy_version: string | null; tariff_accepted_at: string | null; live_at: string | null }[]
+      }
+      crm_set_provider_tariff: { Args: { p_provider_id: string; p_accepted: boolean }; Returns: string | null }
       crm_account_deletion_requests: {
         Args: never
         Returns: {

@@ -633,3 +633,4 @@
  .crm .crm-contact-meta{display:none}
  .crm .crm-contact-actions{padding-left:60px}
 }
+.crm small.error-text{color:#9a3b26;overflow-wrap:anywhere}
