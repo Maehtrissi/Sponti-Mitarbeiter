@@ -652,3 +652,32 @@
 .crm .crm-profile-editor .crm-profile-checks label.crm-chip:has(input:checked){background:#244f3d;border-color:#244f3d;border-style:solid;color:#fff}
 .crm .crm-profile-editor .crm-profile-checks label.crm-chip:has(input:checked)::before{content:"";width:12px;height:7px;border-left:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(-45deg) translate(1px,-2px)}
 .crm .crm-profile-editor .crm-profile-checks label.crm-chip:has(input:focus-visible){outline:2px solid #fa7a34;outline-offset:2px}
+/* Kontaktfenster «Übersicht»: Status oben, Kontakt sichtbar, Rest aufklappbar */
+.crm .ov-status{border-radius:16px;padding:16px 18px;margin:0 0 14px;border:1px solid #e2e9dd;background:#fbfcf8}
+.crm .ov-status.warn{background:#fff7ef;border-color:#f0d3b6}
+.crm .ov-status.ok{background:#f0f6ee;border-color:#cfe0cc}
+.crm .ov-status p{margin:10px 0 0;font-size:14px;line-height:1.5;color:#19342d}
+.crm .ov-status .row-actions{margin-top:12px}
+.crm .ov-pills{display:flex;flex-wrap:wrap;gap:6px}
+.crm .ov-card{border:1px solid #e2e9dd;border-radius:14px;padding:14px 18px;margin:0 0 10px;background:#fff}
+.crm .ov-card h3{margin:0 0 6px;font-size:13px;color:#315a40;text-transform:none}
+.crm .ov-rows{margin:0;display:block}
+.crm .ov-rows>div{display:grid;grid-template-columns:150px minmax(0,1fr);gap:12px;padding:7px 0;border-bottom:1px solid #eef2ea;font-size:13px}
+.crm .ov-rows>div:last-child{border-bottom:0}
+.crm .ov-rows dt{color:#6b776f;margin:0}
+.crm .ov-rows dd{margin:0;color:#19342d;font-weight:600;overflow-wrap:anywhere}
+.crm .ov-more{border:1px solid #e2e9dd;border-radius:14px;margin:0 0 10px;background:#fbfcf8;overflow:hidden}
+.crm .ov-more>summary{list-style:none;display:flex;align-items:center;gap:12px;padding:13px 18px;cursor:pointer;user-select:none}
+.crm .ov-more>summary::-webkit-details-marker{display:none}
+.crm .ov-more>summary span{font-weight:700;font-size:13px;color:#19342d;flex:0 0 auto}
+.crm .ov-more>summary small{flex:1;min-width:0;color:#6b776f;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:right}
+.crm .ov-more>summary::after{content:"";flex:0 0 8px;height:8px;border-right:2px solid #315a40;border-bottom:2px solid #315a40;transform:rotate(45deg);margin:-4px 2px 0 4px;transition:transform .15s}
+.crm .ov-more[open]>summary::after{transform:rotate(-135deg);margin-top:4px}
+.crm .ov-more>summary:hover{background:#f3f7ef}
+.crm .ov-more[open]>summary{border-bottom:1px solid #eef2ea}
+.crm .ov-more>.ov-rows,.crm .ov-more>.row-actions,.crm .ov-more>form,.crm .ov-more>.ov-message{margin:10px 18px 14px}
+.crm .ov-more .stripe-account-form{display:grid;gap:8px}
+.crm .ov-more .stripe-account-form small{color:#6b776f;font-size:12px}
+.crm .ov-link{align-self:center;font-size:13px;color:#173e30}
+.crm .ov-message{white-space:pre-line;font-size:13px;line-height:1.55}
+@media(max-width:640px){.crm .ov-rows>div{grid-template-columns:1fr;gap:2px}.crm .ov-more>summary small{display:none}}
