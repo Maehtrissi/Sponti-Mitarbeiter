@@ -113,7 +113,7 @@ export default function IndependentCRM({request=serverApi,storageLabel='Eigene D
    const stripe=stripeState(c);
    const end=freeEnd(k?.live_at);
    const days=end?Math.ceil((end.getTime()-Date.now())/86400000):null;
-   const media=c.media_consent===false?'Widersprochen'+(c.media_consent_at?' · '+dateOnly(c.media_consent_at):'')+' – nicht für Werbung verwenden':'Erlaubt über AGB Ziffer 8';
+   const media=c.media_consent===true?'Zugestimmt'+(c.media_consent_at?' · '+dateOnly(c.media_consent_at):''):c.media_consent===false&&c.media_consent_at?'Abgelehnt · '+dateOnly(c.media_consent_at)+' – nicht für Werbung verwenden':'Noch offen – nicht für Werbung verwenden';
    // Nächster Schritt für Anbieter
    let step:{text:string;tone:'ok'|'warn'|'neutral';action?:ReactNode}|null=null;
    if(provider&&!c.archived_at){
