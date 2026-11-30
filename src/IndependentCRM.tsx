@@ -113,7 +113,7 @@ export default function IndependentCRM({request=serverApi,storageLabel='Eigene D
    const stripe=stripeState(c);
    const end=freeEnd(k?.live_at);
    const days=end?Math.ceil((end.getTime()-Date.now())/86400000):null;
-   const media=c.media_consent===true?'Ja'+(c.media_consent_at?' · '+dateOnly(c.media_consent_at):''):c.media_consent===false?'Nein':'Nicht erfasst';
+   const media=c.media_consent===false?'Widersprochen'+(c.media_consent_at?' · '+dateOnly(c.media_consent_at):'')+' – nicht für Werbung verwenden':'Erlaubt über AGB Ziffer 8';
    // Nächster Schritt für Anbieter
    let step:{text:string;tone:'ok'|'warn'|'neutral';action?:ReactNode}|null=null;
    if(provider&&!c.archived_at){
@@ -141,7 +141,7 @@ export default function IndependentCRM({request=serverApi,storageLabel='Eigene D
      <div className="row-actions"><button type="button" className="secondary" disabled={busy} onClick={()=>void setTariff(c,!k?.tariff_accepted_at)}>{k?.tariff_accepted_at?'Tarif-Zustimmung entfernen':'Tarif-Zustimmung erfassen'}</button></div>
     </details>}
     <details className="ov-more"><summary><span>{provider?'Angebot, Zustimmungen & Verwaltung':'Verwaltung'}</span><small>Erfasst am {date(c.created_at)}{c.source?' · '+c.source:''}</small></summary>
-     {rowsList([...(provider?[['Kategorie',c.interest] as [string,string],['Kursangebot',c.offer_type] as [string,string]]:[]),['Status',c.status],['Quelle',c.source],['Erfasst am',date(c.created_at)],...(provider?[['AGB',agbLabel(c)] as [string,string],['Medien-Zustimmung',media] as [string,string],['Freigeschaltet am',dateOnly(c.approved_at)] as [string,string]]:[])])}
+     {rowsList([...(provider?[['Kategorie',c.interest] as [string,string],['Kursangebot',c.offer_type] as [string,string]]:[]),['Status',c.status],['Quelle',c.source],['Erfasst am',date(c.created_at)],...(provider?[['AGB',agbLabel(c)] as [string,string],['Werbenutzung',media] as [string,string],['Freigeschaltet am',dateOnly(c.approved_at)] as [string,string]]:[])])}
     </details>
     {c.message&&<details className="ov-more"><summary><span>Nachricht aus der Anmeldung</span><small>{c.message.slice(0,60)}{c.message.length>60?' …':''}</small></summary><p className="ov-message">{c.message}</p></details>}
    </>;
