@@ -509,7 +509,7 @@ export type Database = {
       }
       crm_provider_consents: {
         Args: never
-        Returns: { provider_id: string; commission_consented_at: string | null; commission_policy_version: string | null; tariff_accepted_at: string | null; live_at: string | null }[]
+        Returns: { provider_id: string; commission_consented_at: string | null; commission_policy_version: string | null; tariff_accepted_at: string | null; live_at: string | null; billing_status: string | null; billing_card_on_file: boolean | null; billing_active: boolean | null; stripe_customer_id: string | null }[]
       }
       crm_set_provider_tariff: { Args: { p_provider_id: string; p_accepted: boolean }; Returns: string | null }
       crm_account_deletion_requests: {
