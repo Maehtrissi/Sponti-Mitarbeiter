@@ -681,3 +681,14 @@
 .crm .ov-link{align-self:center;font-size:13px;color:#173e30}
 .crm .ov-message{white-space:pre-line;font-size:13px;line-height:1.55}
 @media(max-width:640px){.crm .ov-rows>div{grid-template-columns:1fr;gap:2px}.crm .ov-more>summary small{display:none}}
+/* Seitenleiste: Bereiche klar voneinander getrennt */
+.crm.workspace aside.sponti-crm-sidebar .nav-groups{gap:0!important}
+.crm.workspace aside.sponti-crm-sidebar .nav-groups>.nav-home{margin-bottom:12px}
+.crm.workspace aside.sponti-crm-sidebar .nav-compact-group{padding:8px 0;margin:0;border-top:1px solid var(--v3-line)!important}
+.crm.workspace aside.sponti-crm-sidebar .nav-compact-group:last-child{border-bottom:1px solid var(--v3-line)}
+.crm.workspace aside.sponti-crm-sidebar .nav-compact-group:has(.nav-group-toggle.expanded){background:#f5f8f4;border:1px solid var(--v3-line)!important;border-radius:14px;padding:6px;margin:6px 0}
+.crm.workspace aside.sponti-crm-sidebar .nav-compact-group:has(.nav-group-toggle.expanded)+.nav-compact-group{border-top-color:transparent!important}
+.crm.workspace aside.sponti-crm-sidebar .nav-compact-group:has(.nav-group-toggle.expanded) .nav-group-toggle{background:#fff!important;box-shadow:0 1px 3px rgba(22,61,47,.08)!important}
+.crm.workspace aside.sponti-crm-sidebar .nav-compact-group .nav-compact-subitems{margin:6px 0 2px 22px;padding:0 0 0 8px}
+.crm.workspace aside.sponti-crm-sidebar .nav-compact-subitems .nav-subitem.active{background:#fff;box-shadow:0 1px 3px rgba(22,61,47,.08)}
+@media(max-width:900px){.crm.workspace aside.sponti-crm-sidebar .nav-compact-group{border-top:0!important;padding:0}.crm.workspace aside.sponti-crm-sidebar .nav-compact-group:last-child{border-bottom:0}}
