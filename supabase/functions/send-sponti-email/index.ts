@@ -1,5 +1,8 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.57.4";
+import { layout, textToHtml, toText } from "./sponti-mail.ts";
+// Manuelle CRM-Mails (z. B. «Partner & Stripe», «Anfrage abgelehnt») im einheitlichen Sponti-Design.
+// Der Text aus dem CRM wird übernommen; Absätze, Aufzählungen und Links werden automatisch schön dargestellt.
 const allowed = new Set(["https://sponti-switzerland.ch","https://www.sponti-switzerland.ch","https://maehtrissi.github.io"]);
 Deno.serve(async (req:Request)=>{
  const origin=req.headers.get("origin")||"";
@@ -19,9 +22,10 @@ Deno.serve(async (req:Request)=>{
   const {to,subject,message,request_id}=await req.json();
   if(typeof to!=="string"||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)||to.length>254||typeof subject!=="string"||!subject.trim()||subject.length>180||typeof message!=="string"||!message.trim()||message.length>10000)return reply({error:"Invalid email data"},400);
   if(typeof request_id!=="string"||! /^[a-f0-9-]{36}$/i.test(request_id))return reply({error:"Ungültige Versandkennung."},400);
-  const apiKey=Deno.env.get("RESEND_API_KEY");
-  if(!apiKey)return reply({error:"RESEND_API_KEY is not configured"},503);
-  const result=await fetch("https://api.resend.com/emails",{method:"POST",headers:{"Authorization":`Bearer ${apiKey}`,"Content-Type":"application/json","Idempotency-Key":`crm-email/${user.id}/${request_id}`},body:JSON.stringify({from:"Sponti <info@sponti-switzerland.ch>",reply_to:"info.sponti@gmail.com",to:[to],subject,text:message})});
+  const {data:apiKey,error:keyError}=await client.rpc("crm_resend_sending_key");
+  if(keyError||typeof apiKey!=="string"||!apiKey)return reply({error:"Der E-Mail-Versand ist momentan nicht verfügbar."},503);
+  const html=layout(textToHtml(message),{signoff:false,preheader:message.replace(/\s+/g," ").trim().slice(0,110)});
+  const result=await fetch("https://api.resend.com/emails",{method:"POST",headers:{"Authorization":`Bearer ${apiKey}`,"Content-Type":"application/json","Idempotency-Key":`crm-email/${user.id}/${request_id}`},body:JSON.stringify({from:"Sponti <info@sponti-switzerland.ch>",reply_to:"info@sponti-switzerland.ch",to:[to],subject,html,text:message})});
   const data=await result.json();
   if(!result.ok)return reply({error:"Der E-Mail-Dienst hat den Versand abgelehnt. Bitte Absender und Versandlimit prüfen."},502);
   return reply({ok:true,id:data.id});

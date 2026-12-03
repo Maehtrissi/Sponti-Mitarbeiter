@@ -2,6 +2,7 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import {createClient} from "npm:@supabase/supabase-js@2.117.2";
 import {welcomeMail} from './mail.ts';
 import {workerTokenHash} from './worker-config.ts';
+// Willkommensmails (Kunde/Anbieter) im einheitlichen Sponti-Design statt Resend-Vorlagen.
 
 Deno.serve(async(req:Request)=>{
  const reply=(body:unknown,status=200)=>new Response(JSON.stringify(body),{status,headers:{'Content-Type':'application/json'}});
@@ -26,9 +27,20 @@ Deno.serve(async(req:Request)=>{
     if(!user||!user.email_confirmed_at||user.is_anonymous||user.email!==job.email||user.app_metadata?.sponti_employee===true){
      state='cancelled';reason='Account no longer eligible';
     }else{
+     let name='';
+     if(job.kind==='provider'){
+       const {data:providerRows}=await db.from('Kursanbieter').select('company')
+         .ilike('email',job.email).is('archived_at',null).limit(2);
+       if(providerRows?.length===1&&typeof providerRows[0].company==='string'&&providerRows[0].company.trim())
+         name=providerRows[0].company.trim().slice(0,180);
+     }else{
+       name=String(user.user_metadata?.first_name||user.user_metadata?.name||'').trim().slice(0,100);
+     }
+     const mail=welcomeMail(job.kind==='provider'?'provider':'customer',name);
      const response=await fetch('https://api.resend.com/emails',{
       method:'POST',headers:{'Authorization':`Bearer ${apiKey}`,'Content-Type':'application/json','Idempotency-Key':`sponti-welcome-v1/${job.user_id}`},
-      body:JSON.stringify({...welcomeMail(job.kind),to:[job.email]}),signal:AbortSignal.timeout(10000)
+      body:JSON.stringify({from:'Sponti <info@sponti-switzerland.ch>',reply_to:'info@sponti-switzerland.ch',
+        to:[job.email],subject:mail.subject,html:mail.html,text:mail.text}),signal:AbortSignal.timeout(10000)
      });
      if(response.ok){
       const body=await response.json();
