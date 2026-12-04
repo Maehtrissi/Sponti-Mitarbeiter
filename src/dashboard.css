@@ -133,3 +133,5 @@
 .dash-donut-body svg{width:140px;height:140px}
 .dash-donut-body li{font-size:14px;gap:9px}
 .dash-donut-body li b{padding-left:8px}
+/* Schriftzug wie auf der Website (DM Sans, fett) */
+.crm.workspace aside .crm-sidebar-brand .brand.brand-logo span{font-family:"DM Sans",Inter,Arial,sans-serif;font-style:normal;font-weight:700;font-size:31px;letter-spacing:-.02em;line-height:1;color:#fbf5ea}
