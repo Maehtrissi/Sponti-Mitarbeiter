@@ -43,7 +43,7 @@ export default function CoursesCRM({initialProviderId='',openNew=false,assignExi
  async function removeForever(c:Course){
   if(!window.confirm(`„${c.title}“ endgültig löschen? Das kann nicht rückgängig gemacht werden.`))return;
   await perform(async()=>{const r=await supabase.rpc('crm_delete_archived_course',{p_course_id:c.id});if(r.error)throw r.error;
-   const result=r.data as {deleted?:boolean;reason?:string}|null;
+   const result=r.data as unknown as {deleted?:boolean;reason?:string}|null;
    if(!result?.deleted){setError('Dieser Kurs hat Buchungen oder Anfragen. Er bleibt archiviert, weil Buchungs- und Zahlungsbelege aufbewahrt werden müssen. Auf der Website ist er nicht sichtbar.');return;}
    await reload();setNotice('Kurs endgültig gelöscht.');});
  }
