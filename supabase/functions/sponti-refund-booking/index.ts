@@ -1,5 +1,8 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import {createClient} from "npm:@supabase/supabase-js@2.117.2";
+// Test- und Livemodus: Modus aus STRIPE_SECRET_KEY. Es werden nur Buchungen aus demselben Modus erstattet.
+// Mitarbeitende dürfen jederzeit voll erstatten, auch weniger als 24 Stunden vor Kursbeginn (Kulanz).
+// Die 24-Stunden-Regel für Kunden gilt nur beim Online-Stornieren (sponti_cancel_booking).
 const cors={"access-control-allow-origin":"*","access-control-allow-headers":"authorization,content-type,apikey,x-client-info","access-control-allow-methods":"POST,OPTIONS"};
 const json=(data:unknown,status=200)=>new Response(JSON.stringify(data),{status,headers:{...cors,"content-type":"application/json","cache-control":"no-store"}});
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -7,7 +10,9 @@ Deno.serve(async req=>{
  if(req.method==="OPTIONS")return new Response(null,{status:204,headers:cors});
  if(req.method!=="POST")return json({error:"Method not allowed"},405);
  const secret=Deno.env.get("STRIPE_SECRET_KEY")||"";
- if(!secret.startsWith("sk_test_"))return json({error:"Rückerstattungen sind vorerst nur im Testmodus freigeschaltet."},503);
+ const live=secret.startsWith("sk_live_");
+ if(!live&&!secret.startsWith("sk_test_"))return json({error:"Stripe ist nicht konfiguriert."},503);
+ const prefix=live?"cs_live_":"cs_test_";
  const auth=req.headers.get("authorization")||"";
  const url=Deno.env.get("SUPABASE_URL")!;
  // Nur Mitarbeitende: die Berechtigung wird mit dem Login der anfragenden Person geprüft.
@@ -20,12 +25,9 @@ Deno.serve(async req=>{
  const {data:b}=await db.from("course_checkout_bookings").select("id,course_id,booking_status,payment_status,payment_reference,total_chf,payout_mode").eq("id",body.booking_id).maybeSingle();
  if(!b)return json({error:"Buchung nicht gefunden."},404);
  if(b.booking_status==="refunded")return json({ok:true,already:true});
- if(b.booking_status!=="confirmed"||b.payment_status!=="paid"||!String(b.payment_reference||"").startsWith("cs_test_"))return json({error:"Nur bezahlte, bestätigte Testbuchungen können hier zurückerstattet werden."},409);
- // Frist: bis 24 Stunden vor Kursbeginn. Ausnahme: der Kurs wurde abgesagt (archiviert oder nicht mehr veröffentlicht).
- const {data:course}=await db.from("courses").select("starts_at,status,archived_at").eq("id",b.course_id).maybeSingle();
- const cancelledCourse=!course||course.archived_at!==null||course.status!=="published";
+ if(b.booking_status!=="confirmed"||b.payment_status!=="paid")return json({error:"Nur bezahlte, bestätigte Buchungen können zurückerstattet werden."},409);
+ if(!String(b.payment_reference||"").startsWith(prefix))return json({error:live?"Diese Buchung stammt aus dem Testmodus und kann im Livebetrieb nicht erstattet werden.":"Diese Buchung stammt aus dem Livebetrieb. Bitte direkt in Stripe prüfen."},409);
  const markOnly=body.mode==="mark_only";
- if(!markOnly&&!cancelledCourse&&new Date(course.starts_at).getTime()-Date.now()<24*3600*1000)return json({error:"Rückerstattung nur bis 24 Stunden vor Kursbeginn möglich."},409);
  if(b.payout_mode!=="stripe_split")return json({error:"Diese Buchung nutzt die spätere Auszahlung. Bitte direkt in Stripe prüfen."},409);
  const stripe=async(path:string,params?:URLSearchParams,idem?:string)=>{
   const headers:Record<string,string>={authorization:"Bearer "+secret};
@@ -39,7 +41,7 @@ Deno.serve(async req=>{
  let warning="";
  try{
   const session=await stripe("checkout/sessions/"+encodeURIComponent(b.payment_reference));
-  if(session.payment_status!=="paid"||session.livemode!==false||session.amount_total!==Math.round(Number(b.total_chf)*100)||!session.payment_intent)throw Error("Zahlung stimmt nicht mit der Buchung überein.");
+  if(session.payment_status!=="paid"||session.livemode!==live||session.amount_total!==Math.round(Number(b.total_chf)*100)||!session.payment_intent)throw Error("Zahlung stimmt nicht mit der Buchung überein.");
   const intent=await stripe("payment_intents/"+encodeURIComponent(session.payment_intent));
   if(intent.status!=="succeeded"||!intent.transfer_data?.destination)throw Error("Zahlung wurde nicht mit Aufteilung erstellt.");
   if(markOnly){
