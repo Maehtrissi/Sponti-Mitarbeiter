@@ -502,6 +502,7 @@ export type Database = {
     }
     Functions: {
       crm_delete_archived_course: { Args: { p_course_id: string }; Returns: Json }
+      crm_delete_booking: { Args: { p_booking_id: string }; Returns: Json }
       crm_cancel_free_booking: { Args: { p_booking_id: string }; Returns: boolean }
       crm_cancel_booking_without_refund: { Args: { p_booking_id: string }; Returns: boolean }
       crm_email_log: {
