@@ -1,6 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import {createClient} from "npm:@supabase/supabase-js@2.117.2";
-// Automatische Vollrückerstattung bei Kursabsage (Anbieter oder Sponti).
+// Automatische Vollrückerstattung bei Kursabsage (Anbieter oder Sponti) und bei fristgerechtem Kundenstorno.
 // Wird von private.dispatch_sponti_auto_refunds() per pg_net aufgerufen (sofort bei der Absage und jede Minute per Cron).
 // Gleiche Prüfungen und gleicher Idempotency-Key wie sponti-refund-booking: ein gleichzeitiger Klick im CRM erstattet nie doppelt.
 const tokenHash="75d5d822f75aaefe45cd34b1f119fbae8d8f35a3cd0c7fcb49e67f0a460021ed";
@@ -48,8 +48,9 @@ Deno.serve(async req=>{
     if(b.booking_status!=="confirmed"||b.payment_status!=="paid")throw new Final("skipped","Buchung ist nicht mehr bezahlt und bestätigt");
     const {data:c,error:cErr}=await db.from("courses").select("status,archived_at,starts_at").eq("id",b.course_id).maybeSingle();
     if(cErr)throw Error("Kurs konnte nicht gelesen werden");
-    // Wurde der Kurs inzwischen wieder veröffentlicht (z. B. versehentlich deaktiviert), nicht erstatten.
-    if(c&&c.archived_at===null&&c.status==="published")throw new Final("skipped","Kurs ist wieder veröffentlicht");
+    // Kursabsage: wurde der Kurs inzwischen wieder veröffentlicht (z. B. versehentlich deaktiviert), nicht erstatten.
+    // Kundenstorno: Frist wurde schon beim Stornieren geprüft (massgebend ist der Eingang bei Sponti).
+    if(job.reason!=="customer_cancelled"&&c&&c.archived_at===null&&c.status==="published")throw new Final("skipped","Kurs ist wieder veröffentlicht");
     if(b.payout_mode!=="stripe_split")throw new Final("manual","Buchung ohne Stripe-Aufteilung, bitte direkt in Stripe erstatten");
     if(!String(b.payment_reference||"").startsWith(prefix))throw new Final("manual",live?"Testbuchung, im Livebetrieb nicht erstattbar":"Livebuchung, im Testmodus nicht erstattbar");
     const session=await stripe("checkout/sessions/"+encodeURIComponent(b.payment_reference));

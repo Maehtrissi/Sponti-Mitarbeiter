@@ -1,5 +1,6 @@
 -- Automatische Vollrückerstattung, wenn ein Kurs abgesagt wird (Anbieter deaktiviert/löscht den Termin
--- oder Sponti archiviert ihn bzw. setzt ihn auf Entwurf), solange der Kurs noch nicht begonnen hat.
+-- oder Sponti archiviert ihn bzw. setzt ihn auf Entwurf), solange der Kurs noch nicht begonnen hat (reason course_cancelled).
+-- Dieselbe Warteschlange nutzt auch das Kundenstorno (reason customer_cancelled, siehe 20261209150000_customer_self_cancel.sql).
 --
 -- Ablauf:
 --  1. Kurs wird abgesagt -> courses.cancelled_at wird gesetzt (CRM zeigt «Storniert · Entwurf»),
@@ -18,6 +19,7 @@ comment on column public.courses.cancelled_at is 'Zeitpunkt, zu dem ein Termin m
 create table if not exists private.sponti_auto_refunds(
   booking_id uuid primary key references public.course_checkout_bookings(id) on delete cascade,
   course_id uuid not null,
+  reason text not null default 'course_cancelled' check (reason in ('course_cancelled','customer_cancelled')),
   status text not null default 'pending' check (status in ('pending','processing','done','failed','manual','skipped')),
   attempts integer not null default 0,
   next_attempt_at timestamptz not null default now(),
@@ -80,7 +82,7 @@ begin
   select b.id,new.id from public.course_checkout_bookings b
   where b.course_id=new.id and b.booking_status='confirmed' and b.payment_status='paid' and b.total_chf>0
   on conflict(booking_id) do update set status='pending',attempts=0,next_attempt_at=now(),lease_until=null,last_error=null,updated_at=now()
-    where private.sponti_auto_refunds.status in ('skipped');
+    where private.sponti_auto_refunds.status in ('skipped') and private.sponti_auto_refunds.reason='course_cancelled';
   get diagnostics n = row_count;
   if n>0 then
     update private.customer_email_outbox set scheduled_at=greatest(scheduled_at,now()+interval '30 minutes')
@@ -128,7 +130,7 @@ begin
   ), claimed as (
     update private.sponti_auto_refunds q set status='processing',attempts=attempts+1,lease_until=now()+interval '3 minutes',updated_at=now()
     from candidates c where q.booking_id=c.booking_id
-    returning q.booking_id,q.course_id,q.attempts
+    returning q.booking_id,q.course_id,q.attempts,q.reason
   ) select coalesce(jsonb_agg(to_jsonb(claimed)),'[]'::jsonb) into result from claimed;
   return result;
 end $$;
@@ -151,9 +153,11 @@ begin
       -- In der Zwischenzeit ohne Rückerstattung storniert, Stripe hat aber erstattet: Zahlungsstatus nachziehen.
       update public.course_checkout_bookings set booking_status='refunded',payment_status='refunded' where id=p_booking_id;
     end if;
-    -- Keine zusätzliche «Buchung storniert»-Mail pro Teilnehmer an den Anbieter: er bekommt die Kursabsage-Mail.
-    update private.provider_event_email_outbox set status='cancelled',last_error='Kurs abgesagt, automatische Rückerstattung'
-    where kind='booking_cancelled' and booking_id=p_booking_id and status='pending';
+    -- Bei Kursabsage keine zusätzliche «Buchung storniert»-Mail pro Teilnehmer an den Anbieter: er bekommt die Kursabsage-Mail.
+    if q.reason='course_cancelled' then
+      update private.provider_event_email_outbox set status='cancelled',last_error='Kurs abgesagt, automatische Rückerstattung'
+      where kind='booking_cancelled' and booking_id=p_booking_id and status='pending';
+    end if;
     update private.sponti_auto_refunds set status='done',lease_until=null,last_error=null,updated_at=now() where booking_id=p_booking_id;
   elsif p_outcome='retry' and q.attempts<6 then
     update private.sponti_auto_refunds set status='pending',lease_until=null,last_error=left(p_error,300),
@@ -172,11 +176,11 @@ revoke all on function public.sponti_finish_auto_refund(uuid,text,text) from pub
 grant execute on function public.sponti_finish_auto_refund(uuid,text,text) to service_role;
 
 -- 4. CRM: Status der automatischen Rückerstattung pro Buchung lesen (nur Mitarbeitende).
-create or replace function public.crm_auto_refund_status() returns table(booking_id uuid, status text, last_error text, updated_at timestamptz)
+create or replace function public.crm_auto_refund_status() returns table(booking_id uuid, reason text, status text, last_error text, updated_at timestamptz)
 language plpgsql security definer set search_path='' as $$
 begin
   if not public.crm_is_employee() then raise exception 'Nicht berechtigt'; end if;
-  return query select a.booking_id,a.status,a.last_error,a.updated_at from private.sponti_auto_refunds a;
+  return query select a.booking_id,a.reason,a.status,a.last_error,a.updated_at from private.sponti_auto_refunds a;
 end $$;
 revoke all on function public.crm_auto_refund_status() from public, anon;
 grant execute on function public.crm_auto_refund_status() to authenticated;

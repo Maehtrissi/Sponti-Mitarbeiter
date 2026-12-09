@@ -508,7 +508,7 @@ export type Database = {
       crm_delete_booking: { Args: { p_booking_id: string }; Returns: Json }
       crm_cancel_free_booking: { Args: { p_booking_id: string }; Returns: boolean }
       crm_cancel_booking_without_refund: { Args: { p_booking_id: string }; Returns: boolean }
-      crm_auto_refund_status: { Args: never; Returns: { booking_id: string; status: string; last_error: string | null; updated_at: string }[] }
+      crm_auto_refund_status: { Args: never; Returns: { booking_id: string; reason: string; status: string; last_error: string | null; updated_at: string }[] }
       crm_email_log: {
         Args: { p_limit?: number }
         Returns: { source: string; kind: string; recipient: string | null; status: string; attempts: number; created_at: string; sent_at: string | null; last_error: string | null }[]
