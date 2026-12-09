@@ -44,7 +44,13 @@ export default function AuthGate() {
         const { data, error: authError } = await supabase.auth.getUser();
         if (!active || current !== version) return;
         let allowed = !authError && hasEmployeeAccess(data.user);
-        if (allowed) {
+        // crm_is_employee() verlangt aal2: vor dem Authenticator-Code würde die Prüfung
+        // immer false liefern. Deshalb erst nach erfolgreicher MFA serverseitig prüfen.
+        const { data: assurance } = allowed
+          ? await supabase.auth.mfa.getAuthenticatorAssuranceLevel()
+          : { data: null };
+        if (!active || current !== version) return;
+        if (allowed && assurance?.currentLevel === 'aal2') {
           const access = await supabase.rpc('crm_is_employee');
           if (!active || current !== version) return;
           allowed = !access.error && access.data === true;
