@@ -158,6 +158,7 @@ export type Database = {
           cancellation_policy: string
           meeting_point: string
           ticket_type: string
+          featured_rank: number | null
         }
         Insert: {
           archived_at?: string | null
@@ -201,6 +202,7 @@ export type Database = {
           cancellation_policy?: string
           meeting_point?: string
           ticket_type?: string
+          featured_rank?: number | null
         }
         Relationships: [
           {
@@ -505,6 +507,7 @@ export type Database = {
     }
     Functions: {
       crm_delete_archived_course: { Args: { p_course_id: string }; Returns: Json }
+      crm_set_course_featured: { Args: { p_course_id: string; p_rank: number | null }; Returns: undefined }
       crm_delete_booking: { Args: { p_booking_id: string }; Returns: Json }
       crm_cancel_free_booking: { Args: { p_booking_id: string }; Returns: boolean }
       crm_cancel_booking_without_refund: { Args: { p_booking_id: string }; Returns: boolean }
