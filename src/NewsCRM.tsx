@@ -1,7 +1,6 @@
 import {useEffect,useState,type FormEvent} from 'react';
 import {supabase} from './lib/supabase';
 import type {Tables,TablesInsert} from './lib/database.types';
-import './news.css';
 
 type News = Tables<'homepage_news'>;
 type Draft = {id?:string;title:string;body:string;label:string;link_url:string;status:string;priority:number};
@@ -86,8 +85,7 @@ export default function NewsCRM(){
   return <section className="panel news-crm">
     <div className="news-crm-top">
       <div>
-        <h2>News auf der Sponti-Startseite</h2>
-        <p className="muted">Hier verwaltest du das Board neben dem Titel auf sponti-switzerland.ch. Nur veröffentlichte Einträge sind öffentlich sichtbar. Höhere Prioritäten erscheinen zuerst.</p>
+        <p className="muted">Nur veröffentlichte Einträge sind öffentlich sichtbar. Höhere Prioritäten erscheinen zuerst.</p>
       </div>
       <button type="button" disabled={busy} onClick={()=>open()}>+ Neue News</button>
     </div>
