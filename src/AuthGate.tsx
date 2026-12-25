@@ -191,7 +191,6 @@ export default function AuthGate() {
     <main className="auth-page">
       <section className="auth-card" aria-labelledby="login-title">
         <a className="auth-brand" href="/">Sponti <span>Mitarbeiter</span></a>
-        <p className="auth-eyebrow">Dein Mitarbeiterbereich</p>
         <h1 id="login-title">Willkommen zurück.</h1>
         <p className="auth-intro">Melde dich mit deinem freigeschalteten Mitarbeiterkonto an.</p>
         <form onSubmit={signIn}>

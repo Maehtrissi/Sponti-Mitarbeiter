@@ -27,10 +27,10 @@ export default function DeletionRequestsCRM(){
  }
  const open=rows.filter(r=>r.status==='open');
  if(!available||open.length===0)return null;
- return <section className="panel" style={{border:'1px solid #f0c9a8',background:'#fffaf5'}}>
+ return <section className="panel attention-panel">
   <div className="toolbar"><div><h2>Löschanfragen <span className="badge">{open.length}</span></h2><p className="muted">Diese Personen haben im Konto auf «Konto löschen» geklickt und wurden abgemeldet. Lösche das Konto und markiere die Anfrage danach als erledigt.</p></div></div>
   {error&&<p role="alert" className="error">{error}</p>}
-  <div className="table-wrap"><table><thead><tr><th>Konto</th><th>Art</th><th>Angefragt</th><th>Hinweis</th><th>Aktion</th></tr></thead><tbody>
+  <div className="table-wrap as-cards"><table><thead><tr><th>Konto</th><th>Art</th><th>Angefragt</th><th>Hinweis</th><th>Aktion</th></tr></thead><tbody>
    {open.map(r=><tr key={r.id}>
     <td><strong>{r.company||r.email}</strong>{r.company&&<small>{r.email}</small>}</td>
     <td>{r.kind==='provider'?'Kursanbieter':'Kunde'}</td>
