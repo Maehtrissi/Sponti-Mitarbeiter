@@ -1,6 +1,7 @@
 import {useEffect, useRef, useState, type FormEvent, type ReactNode} from 'react';
 import {House,UsersRound,Store,Target,Archive,CalendarDays,CalendarRange,Ticket,Star,Newspaper,ChartColumn,Mail,ListTodo,LogOut,Menu,X} from 'lucide-react';
 import './crm.css';
+import PasswordInput from './PasswordInput';
 import {supabase} from './lib/supabase';
 import {categories,isApprovedProvider,isProviderRequest} from './lib/crmMapping';
 import {freePhase} from './lib/freePhase';
@@ -203,7 +204,7 @@ export default function IndependentCRM({request=serverApi,allowImport=true,cours
     await perform(async()=>setSession(await api<Session>('login','','POST',{email:form.get('email'),password:form.get('password')})));
   }
   if(checking) return <div className="crm login"><p>Sponti wird geladen …</p></div>;
-  if(!session) return <div className="crm login"><form onSubmit={login} className="login-card"><span className="brand">sponti<span>↗</span></span><p className="eyebrow">Dein Arbeitsplatz</p><h1>Alles an einem Ort.</h1><p>Kunden betreuen. Anbieter begleiten. Gemeinsam mehr ermöglichen.</p><label>E-Mail<input name="email" type="email" autoComplete="username" required /></label><label>Passwort<input name="password" type="password" autoComplete="current-password" required /></label>{error && <p role="alert" className="error">{error}</p>}<button disabled={busy}>{busy?'Anmelden …':'Anmelden →'}</button></form></div>;
+  if(!session) return <div className="crm login"><form onSubmit={login} className="login-card"><span className="brand">sponti<span>↗</span></span><p className="eyebrow">Dein Arbeitsplatz</p><h1>Alles an einem Ort.</h1><p>Kunden betreuen. Anbieter begleiten. Gemeinsam mehr ermöglichen.</p><label>E-Mail<input name="email" type="email" autoComplete="username" required /></label><label>Passwort<PasswordInput name="password" autoComplete="current-password" required /></label>{error && <p role="alert" className="error">{error}</p>}<button disabled={busy}>{busy?'Anmelden …':'Anmelden →'}</button></form></div>;
   const customers=contacts.filter(c=>c.kind==='customer'&&!c.archived_at), providers=contacts.filter(isApprovedProvider);
   const requests=contacts.filter(isProviderRequest);
   const pendingRequests=requests.filter(c=>c.status!=='Abgelehnt');

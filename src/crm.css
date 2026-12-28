@@ -414,3 +414,10 @@
 @media (prefers-reduced-motion: reduce) {
   .crm *, .crm *::before, .crm *::after { transition: none !important; }
 }
+
+/* Auge im Passwortfeld */
+.crm .password-field { position: relative; display: block; margin-top: 4px; }
+.crm .password-field input { width: 100%; margin-bottom: 0; padding-right: 50px; }
+.crm .password-field input::-ms-reveal { display: none; }
+.crm button.password-eye { position: absolute; inset: 0 2px 0 auto; display: grid; place-items: center; width: 44px; height: 100%; min-height: 0; margin: 0; padding: 0; background: none; border: 0; box-shadow: none; color: #5d7067; cursor: pointer; }
+.crm button.password-eye:hover { background: none; color: #19342d; }
