@@ -1,3 +1,4 @@
+import PasswordInput from './PasswordInput';
 import React, { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import type { User } from '@supabase/supabase-js';
 import { supabase } from './lib/supabase';
@@ -197,7 +198,7 @@ export default function AuthGate() {
           <label htmlFor="login-email">E-Mail-Adresse</label>
           <input id="login-email" name="email" type="email" autoComplete="username" required value={email} onChange={e => setEmail(e.target.value)} placeholder="deine@email.ch" disabled={busy} />
           <label htmlFor="login-password">Passwort</label>
-          <input id="login-password" name="password" type="password" autoComplete="current-password" required value={password} onChange={e => setPassword(e.target.value)} disabled={busy} />
+          <PasswordInput id="login-password" name="password" autoComplete="current-password" required value={password} onChange={e => setPassword(e.target.value)} disabled={busy} />
           {error && <p className="auth-error" role="alert">{error}</p>}
           <button className="auth-submit" type="submit" disabled={busy}>{busy ? 'Anmelden …' : 'Anmelden'}</button>
         </form>
