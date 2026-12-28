@@ -169,7 +169,6 @@ export type Database = {
           category: string
           created_at?: string
           description?: string
-          ends_at?: string | null
           id?: string
           price?: number
           provider_id?: string | null
@@ -188,7 +187,6 @@ export type Database = {
           category?: string
           created_at?: string
           description?: string
-          ends_at?: string | null
           id?: string
           price?: number
           provider_id?: string | null

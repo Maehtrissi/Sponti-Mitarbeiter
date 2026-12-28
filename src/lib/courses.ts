@@ -1,12 +1,6 @@
 export const courseCategories:Record<string,string>={'yoga-wellness':'Yoga & Wellness','kochen-geniessen':'Kochen & Geniessen','kunst-handwerk':'Kunst & Handwerk','fotografie-design':'Fotografie & Design','tanz-bewegung':'Tanz & Bewegung','natur-draussen':'Natur & Draussen'};
 export const courseRegions:Record<string,string>={zug:'Zug',zuerich:'Zürich',luzern:'Luzern',schwyz:'Schwyz',aargau:'Aargau',andere:'Andere Region'};
 export function toLocalInput(iso:string){const d=new Date(iso);return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}T${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;}
-/** Verschiebt das Kursende mit, wenn der Beginn geändert wird, damit die Dauer gleich bleibt. */
-export function shiftedEnd(oldStart:string,oldEnd:string|null,newStart:string){
- if(!oldEnd)return null;
- const duration=new Date(oldEnd).getTime()-new Date(oldStart).getTime();
- return Number.isFinite(duration)&&duration>0?new Date(new Date(newStart).getTime()+duration).toISOString():null;
-}
 /** stored: bereits gespeicherte Werte. Anbieter können eigene Kategorien erfassen, die nicht in der Liste stehen. */
 export function coursePayload(input:Record<string,unknown>,stored?:{category:string;region:string}){
  const text=(key:string,max:number,required=false)=>{const value=String(input[key]??'').trim();if(value.length>max||(required&&!value))throw new Error('Bitte Titel, Ort und gültige Kursangaben ausfüllen.');return value;};

@@ -3,7 +3,7 @@ import {supabase} from './lib/supabase';
 import CourseBookingsCRM from './CourseBookingsCRM';
 import RowMenu from './RowMenu';
 import type {Tables,TablesInsert} from './lib/database.types';
-import {courseCategories,courseRegions,coursePayload,toLocalInput,platformFee,shiftedEnd} from './lib/courses';
+import {courseCategories,courseRegions,coursePayload,toLocalInput,platformFee} from './lib/courses';
 type Course=Tables<'courses'>;
 type CourseBooking={id:string;course_id:string;guest_name:string;guest_email:string;guest_phone:string;quantity:number;total_chf:number;booking_status:string;payment_status:string;created_at:string};
 type GuestRequest={id:string;course_id:string;guest_name:string;guest_email:string;guest_phone:string;quantity:number;status:string;created_at:string};
@@ -37,7 +37,6 @@ function CourseList({initialProviderId='',openNew=false,assignExisting=false}:Co
  async function save(e:FormEvent){e.preventDefault();if(!editor)return;await perform(async()=>{
   const stored=courses.find(c=>c.id===editor.id);
   const payload=coursePayload(editor,stored) as TablesInsert<'courses'>;
-  if(stored?.ends_at&&toLocalInput(stored.starts_at)!==editor.starts_at)payload.ends_at=shiftedEnd(stored.starts_at,stored.ends_at,payload.starts_at);
   if(payload.provider_id&&payload.status==='published'&&!providers.some(p=>p.id===payload.provider_id&&p.crm_status==='Live'&&!p.archived_at))throw new Error('Zum Veröffentlichen muss der zugeordnete Anbieter den Status Live haben.');
   const r=editor.id?await supabase.from('courses').update(payload).eq('id',editor.id).select('id').single():await supabase.from('courses').insert(payload).select('id').single();
   if(r.error)throw r.error;await reload();setEditor(null);setNotice(payload.status==='published'?'Kurs gespeichert. Er erscheint auf der Website, solange der Termin bevorsteht und Plätze frei sind.':'Kurs als Entwurf gespeichert.');
