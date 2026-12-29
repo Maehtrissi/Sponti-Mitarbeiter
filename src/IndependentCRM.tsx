@@ -5,6 +5,7 @@ import PasswordInput from './PasswordInput';
 import {supabase} from './lib/supabase';
 import {categories,isApprovedProvider,isProviderRequest} from './lib/crmMapping';
 import {freePhase} from './lib/freePhase';
+import {billing,day,type BillingAction} from './lib/billing';
 import CRMProfileEditor from './CRMProfileEditor';
 import WaitlistCRM from './WaitlistCRM';
 import DeletionRequestsCRM from './DeletionRequestsCRM';
@@ -35,8 +36,7 @@ const stripeState=(c:Contact):{label:string;tone:'ok'|'warn'|'neutral'}=>{
 const CURRENT_AGB='2026-11-29';
 const agbCurrent=(c:Contact)=>c.agb_accepted===true&&c.agb_version===CURRENT_AGB;
 const providerReady=(c:Contact)=>stripeState(c).tone==='ok'&&agbCurrent(c);
-type Consent={provider_id:string;commission_consented_at:string|null;commission_policy_version:string|null;tariff_accepted_at:string|null;live_at:string|null;billing_status?:string|null;billing_card_on_file?:boolean|null;billing_active?:boolean|null;stripe_customer_id?:string|null;free_phase_ends_at?:string|null};
-const billingLabel=(k?:Consent)=>!k?.tariff_accepted_at?'–':!k.billing_active?'Noch nicht eingerichtet':k.billing_status==='payment_failed'?'Kartenzahlung fehlgeschlagen – Rechnung verschickt':k.billing_status==='cancelled'?'Abo beendet':(k.billing_card_on_file?'Karte (automatische Abbuchung)':'Rechnung per E-Mail')+(k.billing_status==='scheduled'?' · startet nach der Gratisphase':k.billing_status==='paid'?' · letzte Rechnung bezahlt':'');
+type Consent={provider_id:string;commission_consented_at:string|null;commission_policy_version:string|null;tariff_accepted_at:string|null;live_at:string|null;billing_status?:string|null;billing_card_on_file?:boolean|null;billing_active?:boolean|null;stripe_customer_id?:string|null;free_phase_ends_at?:string|null;billing_paused_at?:string|null;billing_cancel_at?:string|null;billing_next_at?:string|null};
 const agbLabel=(c:Contact)=>c.agb_accepted===true?`Ja${c.agb_accepted_at?' · '+new Date(c.agb_accepted_at).toLocaleDateString('de-CH'):''}${c.agb_version?' · Version '+c.agb_version:''}${c.agb_version!==CURRENT_AGB?' · alte Fassung, neue Bestätigung nötig':''}`:c.agb_accepted===false?'Nein':'Nicht erfasst – Bestätigung im Anbieterboard ausstehend';
 const blank = (kind:Contact['kind']):Contact => ({id:'',kind,name:'',email:'',phone:'',company:'',interest:'',channel:'',offer_type:'',status:statuses[kind][0],message:'',source:'CRM',created_at:''});
 export type CRMRequest = <T>(path:string, csrf?:string, method?:string, data?:unknown)=>Promise<T>;
@@ -108,31 +108,90 @@ export default function IndependentCRM({request=serverApi,allowImport=true,cours
   const [consents,setConsents]=useState<Record<string,Consent>>({});
   async function loadConsents(){const {data,error}=await supabase.rpc('crm_provider_consents');if(!error)setConsents(Object.fromEntries(((data||[]) as Consent[]).map(r=>[r.provider_id,r])));}
   useEffect(()=>{if(session)void loadConsents();},[session]);
-  async function setTariff(c:Contact,accepted:boolean){if(accepted&&!window.confirm('Bestätigen, dass '+(c.company||c.name)+' dem Standard-Tarif (CHF 15 pro Monat) ausdrücklich zugestimmt hat?'))return;setError('');const {error}=await supabase.rpc('crm_set_provider_tariff',{p_provider_id:c.id.replace(/^provider:/,''),p_accepted:accepted});if(error){setError(error.message);return;}if(accepted){const {error:billError}=await supabase.functions.invoke('sponti-billing',{body:{action:'start',provider_id:c.id.replace(/^provider:/,'')}});if(billError){await loadConsents();setError('Zustimmung erfasst, aber die Abrechnung bei Stripe konnte nicht eingerichtet werden. Bitte später nochmals «Abrechnung einrichten» klicken.');return;}}await loadConsents();setNotice(accepted?'Zustimmung zum Standard-Tarif erfasst, Abrechnung bei Stripe eingerichtet.':'Tarif-Zustimmung entfernt. Ein bestehendes Abo bei Stripe bitte dort beenden.');}
+  async function setTariff(c:Contact,accepted:boolean){if(accepted&&!window.confirm('Bestätigen, dass '+(c.company||c.name)+' dem Standard-Tarif (CHF 15 pro Monat) ausdrücklich zugestimmt hat?'))return;setError('');const {error}=await supabase.rpc('crm_set_provider_tariff',{p_provider_id:c.id.replace(/^provider:/,''),p_accepted:accepted});if(error){setError(error.message);return;}if(accepted){const {error:billError}=await supabase.functions.invoke('sponti-billing',{body:{action:'start',provider_id:c.id.replace(/^provider:/,'')}});if(billError){await loadConsents();setError('Zustimmung erfasst, aber die Abrechnung bei Stripe konnte nicht eingerichtet werden. Bitte später nochmals «Abrechnung einrichten» klicken.');return;}}await loadConsents();setNotice(accepted?'Zustimmung zum Standard-Tarif erfasst, Abrechnung bei Stripe eingerichtet.':'Tarif-Zustimmung entfernt.');}
   // Übersicht im Kontaktfenster: oben Status und nächster Schritt, darunter Kontakt, alles Weitere aufklappbar.
   // Die Gratisphase zählt ab dem ersten Livegang (live_at) und beginnt bei erneutem Livegang nicht neu.
   const goLive=(c:Contact)=>{const firstTime=!consents[c.id.replace(/^provider:/,'')]?.live_at;if(!window.confirm((c.company||c.name)+' jetzt live schalten? Der Anbieter wird öffentlich sichtbar, seine Kurse sind buchbar'+(firstTime?' und die Gratisphase beginnt. Sie dauert mindestens 2 Monate und läuft weiter, bis ihr sie beendet.':'. Die Gratisphase beginnt nicht neu, sie zählt ab dem ersten Livegang.')))return;void perform(async()=>{const {error:liveError}=await supabase.from('Kursanbieter').update({crm_status:'Live'}).eq('id',c.id.replace(/^provider:/,'')).is('archived_at',null);if(liveError)throw liveError;setSelected(prev=>prev&&prev.id===c.id?{...prev,status:'Live'}:prev);await reload();await loadConsents();setNotice(firstTime?'Anbieter ist jetzt live, die 2 Gratismonate laufen.':'Anbieter ist wieder live.');});};
   // «Beenden» legt das Ende 14 Tage in die Zukunft (AGB 7.5) und schickt dem Anbieter die Mail dazu.
   const endFreePhase=(c:Contact)=>{const name=c.company||c.name;if(!window.confirm('Gratisphase von '+name+' beenden?\n\nSie endet in 14 Tagen. '+name+' bekommt jetzt eine E-Mail mit dem Enddatum und kann den Standard-Tarif (CHF 15 pro Monat, zusätzliche Werbung) wählen. Die Kurse bleiben in jedem Fall buchbar.'))return;void perform(async()=>{const {data,error:endError}=await supabase.rpc('crm_end_free_phase',{p_provider_id:c.id.replace(/^provider:/,'')});if(endError)throw new Error(endError.message);await loadConsents();setNotice('Die Gratisphase endet am '+dateOnly(data)+'. Der Anbieter wird per E-Mail informiert.');});};
   const resumeFreePhase=(c:Contact)=>{if(!window.confirm('Gratisphase von '+(c.company||c.name)+' doch weiterlaufen lassen?\n\nFalls die E-Mail mit dem Enddatum schon verschickt ist, gib dem Anbieter bitte kurz Bescheid.'))return;void perform(async()=>{const {error:resumeError}=await supabase.rpc('crm_resume_free_phase',{p_provider_id:c.id.replace(/^provider:/,'')});if(resumeError)throw new Error(resumeError.message);await loadConsents();setNotice('Die Gratisphase läuft weiter, bis ihr sie beendet.');});};
+  const extendFreePhase=(c:Contact)=>{const name=c.company||c.name,end=consents[c.id.replace(/^provider:/,'')]?.free_phase_ends_at;if(!window.confirm('Einen Gratismonat für '+name+' dranhängen?\n\n'+(end&&new Date(end).getTime()>Date.now()?'Die Gratisphase endet dann statt am '+day(end)+' einen Monat später.':'Die Gratisphase läuft dann ab heute einen Monat weiter.')+' '+name+' bekommt eine E-Mail mit dem neuen Enddatum.'))return;void perform(async()=>{const {data,error:extendError}=await supabase.rpc('crm_extend_free_phase',{p_provider_id:c.id.replace(/^provider:/,'')});if(extendError)throw new Error(extendError.message);await loadConsents();setNotice('Ein Gratismonat ist dazugekommen. Die Gratisphase endet neu am '+day(data)+'.');});};
+  // Standard-Tarif: Stripe ist massgebend. sponti-billing ändert das Abo dort und schreibt den Stand an den Anbieter zurück.
+  async function callBilling(c:Contact,action:BillingAction|'start'|'status',from?:string|null){
+    const {error:fnError}=await supabase.functions.invoke('sponti-billing',{body:{action,provider_id:c.id.replace(/^provider:/,''),...(from?{from}:{})}});
+    if(!fnError)return;
+    let message='Die Abrechnung bei Stripe ist gerade nicht erreichbar.';
+    try{const body=await (fnError as {context?:Response}).context?.json();if(body?.error)message=String(body.error);}catch{/* Standardtext */}
+    throw new Error(message);
+  }
+  const billingTexts:Record<BillingAction,{button:string;ask:(name:string,next:string)=>string;done:string}>={
+    gift_month:{button:'Gratismonat schenken',ask:(n,next)=>'Einen Gratismonat an '+n+' schenken?\n\nDie nächste Rechnung kommt '+(next?'statt am '+next+' ':'')+'einen Monat später. Eine bereits verschickte Rechnung bleibt offen.',done:'Gratismonat ist eingetragen.'},
+    pause:{button:'Pausieren',ask:n=>'Standard-Tarif von '+n+' pausieren?\n\nEs kommt keine neue Rechnung, bis ihr das Abo fortsetzt. Eine bereits verschickte Rechnung bleibt offen. Die Kurse bleiben online und buchbar.',done:'Das Abo ist pausiert.'},
+    resume:{button:'Fortsetzen',ask:n=>'Standard-Tarif von '+n+' fortsetzen?\n\nAb der nächsten Abrechnungsperiode kommt wieder jeden Monat eine Rechnung über CHF 15.',done:'Das Abo läuft weiter.'},
+    end:{button:'Tarif beenden',ask:n=>'Standard-Tarif von '+n+' beenden?\n\nDas Abo läuft bis zum Ende der laufenden Abrechnungsperiode, danach kommt keine Rechnung mehr. Die Kurse bleiben online und buchbar, nur die zusätzliche Werbung entfällt.',done:'Das Abo ist auf das Ende der Abrechnungsperiode gekündigt.'},
+    undo_end:{button:'Kündigung zurücknehmen',ask:n=>'Kündigung zurücknehmen?\n\nDer Standard-Tarif von '+n+' läuft dann normal weiter und die CHF 15 werden wieder monatlich verrechnet.',done:'Die Kündigung ist zurückgenommen.'},
+  };
+  const changeBilling=(c:Contact,action:BillingAction)=>{const texts=billingTexts[action],next=consents[c.id.replace(/^provider:/,'')]?.billing_next_at;if(!window.confirm(texts.ask(c.company||c.name,day(next))+'\n\nDer Anbieter sieht das in seinem Konto, eine E-Mail von Sponti geht nicht raus.'))return;void perform(async()=>{try{await callBilling(c,action,action==='gift_month'?next:null);}finally{await loadConsents();}setNotice(texts.done);});};
+  const setupBilling=(c:Contact)=>perform(async()=>{await callBilling(c,'start');await loadConsents();setNotice('Abrechnung bei Stripe eingerichtet.');});
+  // Beim Öffnen eines Anbieters mit Abo den Stand frisch bei Stripe holen, z. B. überfällige Rechnungen.
+  const [billingCheck,setBillingCheck]=useState<'loading'|'failed'|''>('');
+  const billingTarget=selected?.kind==='provider'&&consents[selected.id.replace(/^provider:/,'')]?.billing_active?selected.id:'';
+  useEffect(()=>{
+    setBillingCheck('');
+    if(!billingTarget||!selected)return;
+    let active=true;setBillingCheck('loading');
+    callBilling(selected,'status').then(()=>loadConsents()).then(()=>{if(active)setBillingCheck('');}).catch(()=>{if(active)setBillingCheck('failed');});
+    return ()=>{active=false;};
+  },[billingTarget]);
   // Versteckte Anbieter bleiben live: Profil und Kurse fehlen nur in den öffentlichen Listen, über den direkten Link sind sie weiter erreichbar.
   const setHidden=(c:Contact,hidden:boolean)=>{const name=c.company||c.name;if(hidden&&!window.confirm(name+' auf der Website verstecken?\n\nDer Anbieter und seine Kurse erscheinen dann nicht mehr auf der Website und nicht in den Kurstipps per E-Mail. Über den direkten Link kann man sie weiterhin öffnen und buchen. Bestehende Buchungen bleiben gültig.'))return;void perform(async()=>{const {data,error:hideError}=await supabase.rpc('crm_set_provider_hidden',{p_provider_id:c.id.replace(/^provider:/,''),p_hidden:hidden});if(hideError)throw new Error(hideError.message);setSelected(prev=>prev&&prev.id===c.id?{...prev,hidden_at:data}:prev);await reload();setNotice(hidden?name+' ist jetzt auf der Website versteckt.':name+' ist wieder auf der Website sichtbar.');});};
   // Login-Mails über Supabase nochmals verschicken (Bestätigung der E-Mail oder neues Passwort).
   const resendLogin=(c:Contact,action:'confirm'|'password')=>{if(action==='password'&&!window.confirm('Link für ein neues Passwort an '+c.email+' senden?'))return;void perform(async()=>{const {data,error:fnError}=await supabase.functions.invoke('sponti-crm-resend-confirmation',{body:{email:c.email,action}});if(fnError){let message='Die Mail konnte nicht verschickt werden.';try{const body=await (fnError as {context?:Response}).context?.json();if(body?.error)message=String(body.error);}catch{/* Standardtext */}throw new Error(message);}setNotice(String(data?.message||'Mail verschickt.'));});};
   const refreshStripe=(c:Contact)=>perform(async()=>{await syncStripe(c.id.split(':')[1]);await reload();setNotice('Stripe-Status aktualisiert.');});
   const rowsList=(rows:Array<[string,string|null|undefined]>)=><dl className="ov-rows">{rows.map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value||'Nicht angegeben'}</dd></div>)}</dl>;
+  function renderTariff(c:Contact,k:Consent|undefined,free:ReturnType<typeof freePhase>,bill:ReturnType<typeof billing>){
+   const freeRunning=free.state==='running'||free.state==='overdue';
+   const stripeLink=k?.stripe_customer_id&&<a className="ov-link" href={'https://dashboard.stripe.com/customers/'+k.stripe_customer_id} target="_blank" rel="noopener noreferrer">Rechnungen in Stripe</a>;
+   if(bill.state==='none'||bill.state==='ended'){
+    const over=free.state==='ended';
+    return <section className="ov-card"><h3>Monatsgebühr</h3>
+     <div className="ov-pills"><span className={'status-pill '+(free.state==='overdue'||free.state==='ending'?'warn':over?'neutral':'ok')}>{over?bill.label:freeRunning?'Gratisphase läuft':'Gratisphase endet'}</span></div>
+     <p>{over?bill.text:free.text+'.'}</p>
+     <div className="row-actions">
+      {free.state==='overdue'&&<button type="button" disabled={busy} onClick={()=>endFreePhase(c)}>Gratisphase beenden</button>}
+      {!freeRunning&&<button type="button" className="secondary" disabled={busy} onClick={()=>extendFreePhase(c)}>Gratismonat dranhängen</button>}
+      {!freeRunning&&<button type="button" className="secondary" disabled={busy} onClick={()=>resumeFreePhase(c)}>Ohne Enddatum weiterlaufen lassen</button>}
+      <button type="button" className="secondary" disabled={busy} onClick={()=>void setTariff(c,true)}>Tarif-Zustimmung erfassen</button>
+      {stripeLink}
+     </div>
+    </section>;
+   }
+   return <section className="ov-card"><h3>Monatsgebühr</h3>
+    <div className="ov-pills"><span className={'status-pill '+bill.tone}>{bill.label}</span></div>
+    {bill.problem&&<p className="ov-problem" role="alert">{bill.problem} Die Kurse bleiben online und buchbar.</p>}
+    <p>{bill.text}</p>
+    {rowsList([['Tarif','CHF 15 pro Monat'],['Zugestimmt am',day(k?.tariff_accepted_at)||'Nicht erfasst'],...(bill.next?[['Nächste Rechnung',bill.next] as [string,string]]:[])])}
+    {billingCheck&&<p className="muted" role="status">{billingCheck==='loading'?'Stand wird bei Stripe geprüft …':'Stripe war nicht erreichbar. Du siehst den zuletzt gespeicherten Stand.'}</p>}
+    <div className="row-actions">
+     {bill.state==='setup'&&<><button type="button" disabled={busy} onClick={()=>void setupBilling(c)}>Abrechnung einrichten</button><button type="button" className="secondary" disabled={busy} onClick={()=>void setTariff(c,false)}>Zustimmung entfernen</button></>}
+     {bill.actions.map(a=><button key={a} type="button" className={a==='resume'?undefined:'secondary'} disabled={busy||billingCheck==='loading'} onClick={()=>changeBilling(c,a)}>{billingTexts[a].button}</button>)}
+     {stripeLink}
+    </div>
+   </section>;
+  }
   function renderOverview(c:Contact){
    const provider=c.kind==='provider';
    const pid=c.id.replace(/^provider:/,'');
    const k=consents[pid];
    const stripe=stripeState(c);
    const free=freePhase(k);
+   const bill=billing(k);
    const media=c.media_consent===true?'Zugestimmt'+(c.media_consent_at?' · '+dateOnly(c.media_consent_at):''):c.media_consent===false&&c.media_consent_at?'Abgelehnt · '+dateOnly(c.media_consent_at)+' – nicht für Werbung verwenden':'Noch offen – nicht für Werbung verwenden';
    // Nächster Schritt für Anbieter
    let step:{text:string;tone:'ok'|'warn'|'neutral';action?:ReactNode}|null=null;
    if(provider&&!c.archived_at){
     if(isProviderRequest(c))step={text:'Neue Anfrage: Angaben prüfen und den Anbieter bestätigen.',tone:'warn',action:<button type="button" disabled={busy} onClick={()=>approveProvider(c)}>Als Kursanbieter bestätigen</button>};
-    else if(c.status==='Live')step={text:'Live'+(k?.live_at?' seit '+dateOnly(k.live_at):'')+(k?.live_at?' · Gratisphase: '+free.text:''),tone:free.state==='overdue'?'warn':'ok',action:free.state==='overdue'?<button type="button" disabled={busy} onClick={()=>endFreePhase(c)}>Gratisphase beenden</button>:free.state==='ending'||free.state==='ended'?<button type="button" className="secondary" disabled={busy} onClick={()=>resumeFreePhase(c)}>Doch weiterlaufen lassen</button>:undefined};
+    else if(c.status==='Live')step={text:'Live'+(k?.live_at?' seit '+dateOnly(k.live_at):'')+(k?.live_at&&free.state!=='tariff'?' · Gratisphase: '+free.text:''),tone:free.state==='overdue'?'warn':'ok'};
     else if(!c.stripe_account_id||c.stripe_mode==='test')step={text:'Nächster Schritt: In Stripe (live) ein verbundenes Konto anlegen, dem Anbieter den Onboarding-Link schicken und die acct_-Nummer unter «Stripe & Auszahlung» eintragen.',tone:'warn'};
     else if(stripe.tone!=='ok')step={text:'Wartet auf den Anbieter: Das Stripe-Onboarding ist noch nicht abgeschlossen.',tone:'warn',action:<button type="button" className="secondary" disabled={busy} onClick={()=>refreshStripe(c)}>Stripe-Status aktualisieren</button>};
     else if(!agbCurrent(c))step={text:'Wartet auf den Anbieter: Die aktuellen AGB sind noch nicht bestätigt (Hinweis im Anbieterboard).',tone:'warn',action:<button type="button" className="secondary" onClick={()=>setDetailTab('internal')}>Per E-Mail erinnern</button>};
@@ -141,19 +200,19 @@ export default function IndependentCRM({request=serverApi,allowImport=true,cours
    const openStripe=provider&&isApprovedProvider(c)&&c.status!=='Live'&&stripe.tone!=='ok';
    return <>
     {provider&&<section className={'ov-status '+(step?.tone||'neutral')}>
-     <div className="ov-pills"><span className={'status-pill '+(c.status==='Live'?'ok':c.status==='Neu'?'warn':'neutral')}>{c.status||'Ohne Status'}</span><span className={'status-pill '+stripe.tone}>Stripe: {stripe.label}</span><span className={'status-pill '+(agbCurrent(c)?'ok':'warn')}>{agbCurrent(c)?'AGB aktuell':'AGB offen'}</span>{c.hidden_at&&<span className="status-pill warn">Versteckt</span>}</div>
+     <div className="ov-pills"><span className={'status-pill '+(c.status==='Live'?'ok':c.status==='Neu'?'warn':'neutral')}>{c.status||'Ohne Status'}</span><span className={'status-pill '+stripe.tone}>Stripe: {stripe.label}</span><span className={'status-pill '+(agbCurrent(c)?'ok':'warn')}>{agbCurrent(c)?'AGB aktuell':'AGB offen'}</span>{bill.problem&&<span className="status-pill bad">{bill.label}</span>}{c.hidden_at&&<span className="status-pill warn">Versteckt</span>}</div>
      {step&&<p>{step.text}</p>}
      {step?.action&&<div className="row-actions">{step.action}</div>}
     </section>}
     {provider&&!c.archived_at&&(c.status==='Live'||c.hidden_at)&&<section className="ov-card"><h3>Auf der Website</h3><p>{c.hidden_at?'Versteckt seit '+dateOnly(c.hidden_at)+'. Der Anbieter und seine Kurse sind nur über den direkten Link erreichbar.':'Sichtbar. Der Anbieter und seine veröffentlichten Kurse erscheinen auf der Website.'}</p><div className="row-actions"><button type="button" className="secondary" disabled={busy} onClick={()=>setHidden(c,!c.hidden_at)}>{c.hidden_at?'Wieder anzeigen':'Auf der Website verstecken'}</button></div></section>}
+    {provider&&!c.archived_at&&(k?.live_at||k?.billing_active)&&renderTariff(c,k,free,bill)}
     <section className="ov-card"><h3>Kontakt</h3>{rowsList([...(provider?[['Ansprechperson',c.name] as [string,string]]:[]),['E-Mail',c.email],['Telefon',c.phone],...(provider?[['Standort',c.location||''] as [string,string]]:[[ 'Interessen',c.interest] as [string,string],['Kursinfos über',c.channel] as [string,string]])])}{c.email&&!c.archived_at&&<div className="row-actions"><button type="button" className="secondary" disabled={busy} onClick={()=>resendLogin(c,'confirm')}>Bestätigungsmail nochmals senden</button><button type="button" className="secondary" disabled={busy} onClick={()=>resendLogin(c,'password')}>Passwort-Link senden</button></div>}</section>
     {provider&&<details className="ov-more" open={openStripe}><summary><span>Stripe &amp; Auszahlung</span><small>{stripe.label}{c.stripe_mode==='live'?' · live':c.stripe_mode==='test'?' · Testmodus':''}</small></summary>
      {rowsList([['Status',stripe.label],['Angaben bei Stripe',c.stripe_requirements_due?c.stripe_requirements_due+' offen':c.stripe_checked_at?'Vollständig':''],['Zuletzt geprüft',c.stripe_checked_at?new Date(c.stripe_checked_at).toLocaleString('de-CH'):'']])}
      <form className="stripe-account-form" onSubmit={e=>{e.preventDefault();saveStripeAccount(c,e.currentTarget);}}><label>Stripe-Konto-ID<input name="stripe_account_id" key={c.id+(c.stripe_account_id||'')} defaultValue={c.stripe_account_id||''} placeholder="acct_…" autoComplete="off" spellCheck={false} /></label><small>In Stripe unter Connect → Verbundene Konten kopieren. Leer lassen und speichern, um die Zuordnung zu entfernen.</small><div className="row-actions"><button type="submit" disabled={busy}>Speichern</button><button type="button" className="secondary" disabled={busy} onClick={()=>refreshStripe(c)}>Status aktualisieren</button>{stripeDashboardUrl(c)&&<a className="ov-link" href={stripeDashboardUrl(c)} target="_blank" rel="noopener noreferrer">Im Stripe-Dashboard öffnen{c.stripe_mode==='live'?'':' (Testmodus)'}</a>}</div></form>
     </details>}
-    {provider&&<details className="ov-more"><summary><span>Provision &amp; Tarif</span><small>{c.commission_override_percent!=null?c.commission_override_percent+' % Sonderkondition':'Standard 20 % / 15 %'}{k?.live_at?' · Gratisphase: '+free.text:''}</small></summary>
-     {rowsList([['Provision',c.commission_override_percent!=null?c.commission_override_percent+' % (Sonderkondition)':'Standard (20 % / 15 %)'],['Zustimmung Staffel',k?.commission_consented_at?'Ja · '+dateOnly(k.commission_consented_at):'Über AGB Ziffer 7.1'],['Live seit',k?.live_at?dateOnly(k.live_at):'Noch nicht live'],['Gratisphase',free.text],['Standard-Tarif CHF 15',k?.tariff_accepted_at?'Zugestimmt · '+dateOnly(k.tariff_accepted_at):free.state==='ended'?'Kein Standard-Tarif – Kurse bleiben buchbar, keine zusätzliche Werbung':'Noch keine Zustimmung'],['Abrechnung',billingLabel(k)]])}
-     <div className="row-actions"><button type="button" className="secondary" disabled={busy} onClick={()=>void setTariff(c,!k?.tariff_accepted_at)}>{k?.tariff_accepted_at?'Tarif-Zustimmung entfernen':'Tarif-Zustimmung erfassen'}</button>{k?.tariff_accepted_at&&!k.billing_active&&<button type="button" disabled={busy} onClick={()=>void perform(async()=>{const {error:be}=await supabase.functions.invoke('sponti-billing',{body:{action:'start',provider_id:pid}});if(be)throw new Error('Abrechnung konnte nicht eingerichtet werden.');await loadConsents();setNotice('Abrechnung bei Stripe eingerichtet.');})}>Abrechnung einrichten</button>}{k?.stripe_customer_id&&<a className="ov-link" href={'https://dashboard.stripe.com/customers/'+k.stripe_customer_id} target="_blank" rel="noopener noreferrer">Rechnungen in Stripe</a>}</div>
+    {provider&&<details className="ov-more"><summary><span>Provision</span><small>{c.commission_override_percent!=null?c.commission_override_percent+' % Sonderkondition':'Standard 20 % / 15 %'}</small></summary>
+     {rowsList([['Provision',c.commission_override_percent!=null?c.commission_override_percent+' % (Sonderkondition)':'Standard (20 % / 15 %)'],['Zustimmung Staffel',k?.commission_consented_at?'Ja · '+dateOnly(k.commission_consented_at):'Über AGB Ziffer 7.1'],['Live seit',k?.live_at?dateOnly(k.live_at):'Noch nicht live']])}
     </details>}
     <details className="ov-more"><summary><span>{provider?'Angebot, Zustimmungen & Verwaltung':'Verwaltung'}</span><small>Erfasst am {date(c.created_at)}{c.source?' · '+c.source:''}</small></summary>
      {rowsList([...(provider?[['Kategorie',c.interest] as [string,string],['Kursangebot',c.offer_type] as [string,string]]:[]),['Status',c.status],['Quelle',c.source],['Erfasst am',date(c.created_at)],...(provider?[['AGB',agbLabel(c)] as [string,string],['Werbenutzung',media] as [string,string],['Freigeschaltet am',dateOnly(c.approved_at)] as [string,string]]:[])])}

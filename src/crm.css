@@ -266,6 +266,8 @@
 .crm .ov-card { margin: 0 0 20px; }
 .crm .ov-card h3 { margin: 0 0 4px; }
 .crm .ov-card .row-actions { margin-top: 14px; }
+.crm .ov-card .ov-pills { margin: 8px 0; }
+.crm .ov-card .ov-problem { padding: 10px 14px; border-radius: var(--radius); background: var(--bad-bg); color: var(--bad); }
 .crm .ov-rows { margin: 0; }
 .crm .ov-rows > div { display: grid; grid-template-columns: 170px minmax(0, 1fr); gap: 14px; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
 .crm .ov-rows > div:last-child { border-bottom: 0; }
