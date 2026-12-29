@@ -34,7 +34,18 @@ function CourseList({initialProviderId='',openNew=false,assignExisting=false}:Co
  }
  useEffect(()=>{reload().catch(e=>setError(e.message)).finally(()=>setLoading(false));},[]);
  async function perform(action:()=>Promise<void>){setBusy(true);setError('');setNotice('');try{await action();}catch(e){setError((e as {message?:string}|null)?.message||'Kurs konnte nicht gespeichert werden.');}finally{setBusy(false);}}
- async function save(e:FormEvent){e.preventDefault();if(!editor)return;await perform(async()=>{
+ // Wird ein künftiger, veröffentlichter Kurs entfernt, sagt die Datenbank ihn ab: Mails an alle, volle Rückerstattung.
+ async function confirmCancel(c:Course,question:string){
+  if(c.status!=='published'||c.archived_at||new Date(c.starts_at).getTime()<=Date.now())return window.confirm(question);
+  const r=await supabase.rpc('crm_course_bookings');
+  if(r.error)return window.confirm(question+'\n\nDie Buchungen konnten nicht geprüft werden. Falls es welche gibt, werden sie abgesagt und bezahlte sofort voll zurückerstattet.');
+  const n=((r.data||[]) as CourseBooking[]).filter(b=>b.course_id===c.id&&b.booking_status==='confirmed').length;
+  return window.confirm(question+(n?`\n\nAchtung: Es gibt ${n} ${n===1?'Buchung':'Buchungen'}. Der Kurs wird damit abgesagt: Alle erhalten eine Absage-E-Mail, bezahlte Buchungen werden sofort voll zurückerstattet. Das lässt sich nicht rückgängig machen.`:''));
+ }
+ async function save(e:FormEvent){e.preventDefault();if(!editor)return;
+  const before=courses.find(c=>c.id===editor.id);
+  if(before&&before.status==='published'&&!before.archived_at&&editor.status!=='published'&&!await confirmCancel(before,`„${before.title}“ von der Website nehmen?`))return;
+  await perform(async()=>{
   const stored=courses.find(c=>c.id===editor.id);
   const payload=coursePayload(editor,stored) as TablesInsert<'courses'>;
   if(payload.provider_id&&payload.status==='published'&&!providers.some(p=>p.id===payload.provider_id&&p.crm_status==='Live'&&!p.archived_at))throw new Error('Zum Veröffentlichen muss der zugeordnete Anbieter den Status Live haben.');
@@ -54,7 +65,8 @@ function CourseList({initialProviderId='',openNew=false,assignExisting=false}:Co
   if(action==='publish'&&(new Date(c.starts_at).getTime()<=Date.now()||c.seats===0)){setError('Zum Veröffentlichen braucht der Kurs einen zukünftigen Termin und freie Plätze.');return;}
   if(action==='publish'&&c.provider_id&&!providers.some(p=>p.id===c.provider_id&&p.crm_status==='Live'&&!p.archived_at)){setError('Setze zuerst den Anbieter auf Live oder ordne den Kurs einem Live-Anbieter zu.');return;}
   if(action==='publish'&&!window.confirm(`„${c.title}“ auf der Website veröffentlichen?`))return;
-  if(action==='archive'&&!window.confirm(`„${c.title}“ löschen? Der Kurs wird archiviert und von der Website entfernt.`))return;
+  if(action==='archive'&&!await confirmCancel(c,`„${c.title}“ löschen? Der Kurs wird archiviert und von der Website entfernt.`))return;
+  if(action==='unpublish'&&!await confirmCancel(c,`„${c.title}“ von der Website nehmen?`))return;
   await perform(async()=>{const update=action==='publish'?{status:'published'}:action==='unpublish'?{status:'draft'}:action==='archive'?{archived_at:new Date().toISOString(),status:'draft'}:{archived_at:null,status:'draft'};
    const r=await supabase.from('courses').update(update).eq('id',c.id).select('id').single();if(r.error)throw r.error;await reload();setNotice(action==='archive'?'Kurs archiviert.':action==='restore'?'Kurs als Entwurf wiederhergestellt.':action==='publish'?'Kurs veröffentlicht.':'Kurs wieder als Entwurf gespeichert.');
   });
