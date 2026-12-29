@@ -155,6 +155,8 @@ export type Database = {
           similar_experiences: string
           help_info: string
           accessibility: string
+          for_kids: boolean
+          for_two: boolean
           additional_info: string
           cancellation_policy: string
           meeting_point: string
@@ -199,6 +201,8 @@ export type Database = {
           similar_experiences?: string
           help_info?: string
           accessibility?: string
+          for_kids?: boolean
+          for_two?: boolean
           additional_info?: string
           cancellation_policy?: string
           meeting_point?: string
