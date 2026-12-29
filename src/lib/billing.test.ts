@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {billing} from './billing.ts';
-import {addMonth,billingFields} from '../../supabase/functions/sponti-billing/state.ts';
+import {addMonth,billingFields,portalChange} from '../../supabase/functions/sponti-billing/state.ts';
 const s=(d:string)=>Date.parse(d)/1000;
 const now=Date.parse('2027-03-10T12:00:00Z');
 const sub=(x={})=>({id:'sub_1',status:'active',collection_method:'send_invoice',items:{data:[{current_period_end:s('2027-04-01T00:00:00Z')}]},...x});
@@ -38,4 +38,19 @@ test('CRM zeigt Stand und passende Knöpfe',()=>{
   const ending=billing({...row,billing_status:'overdue',billing_cancel_at:'2027-04-01T00:00:00Z'});
   assert.deepEqual([ending.state,ending.tone,ending.actions[0]],['ending','bad','undo_end']);
   assert.match(ending.problem,/überfällig/);
+});
+test('Zahlungsmittel aus dem Kundenportal',()=>{
+  const cus=(pm:string|null)=>({invoice_settings:{default_payment_method:pm}});
+  const known=(pm:string)=>({metadata:{sponti_portal_pm:pm}});
+  // Ohne Portalbesuch ändert sich nichts, auch nicht nach einer gescheiterten Karte.
+  assert.equal(portalChange(sub({default_payment_method:'pm_1'}),cus('pm_1')),null);
+  assert.equal(portalChange(sub(),cus(null)),null);
+  // Neue Karte im Portal, am Kunden oder direkt am Abo.
+  assert.equal(portalChange(sub(known('none')),cus('pm_1'))?.default_payment_method,'pm_1');
+  assert.equal(portalChange(sub({...known('pm_1'),default_payment_method:'pm_1'}),cus('pm_2'))?.default_payment_method,'pm_2');
+  assert.equal(portalChange(sub({...known('pm_1'),default_payment_method:'pm_2'}),cus('pm_1'))?.default_payment_method,'pm_2');
+  // Gleiche Karte wie vorher: nur die Notiz löschen, Rechnung bleibt Rechnung.
+  assert.deepEqual(portalChange(sub({...known('pm_1'),default_payment_method:'pm_1'}),cus('pm_1')),{'metadata[sponti_portal_pm]':''});
+  // Karte im Portal entfernt: wieder Rechnung.
+  assert.equal(portalChange(sub({...known('pm_1'),collection_method:'charge_automatically'}),cus(null))?.collection_method,'send_invoice');
 });

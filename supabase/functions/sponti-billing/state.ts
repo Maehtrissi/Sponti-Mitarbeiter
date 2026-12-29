@@ -36,3 +36,17 @@ export function billingFields(sub:any,invoices:any[],before:{billing_status?:str
   billing_next_at:paused||cancelling?null:iso(coveredUntil(sub)),
  };
 }
+// Zahlungsmittel aus dem Kundenportal übernehmen. Vor dem Wechsel ins Portal merkt sich das Abo das bisherige
+// Zahlungsmittel (metadata.sponti_portal_pm). Danach gilt: ein neues wird künftig automatisch belastet (AGB 7.5),
+// ohne Zahlungsmittel kommt wieder eine Rechnung. null = nichts zu ändern.
+const pmId=(v:any):string=>typeof v==="string"?v:v?.id||"";
+export const currentCard=(sub:any,customer:any):string=>pmId(sub?.default_payment_method)||pmId(customer?.invoice_settings?.default_payment_method);
+export function portalChange(sub:any,customer:any):Record<string,string>|null{
+ if(isEnded(sub))return null;
+ const own=pmId(sub.default_payment_method),general=pmId(customer?.invoice_settings?.default_payment_method),before=sub.metadata?.sponti_portal_pm;
+ const done:Record<string,string>=before?{"metadata[sponti_portal_pm]":""}:{};
+ if(!own&&!general)return sub.collection_method==="charge_automatically"?{...done,collection_method:"send_invoice",days_until_due:"10"}:before?done:null;
+ if(!before)return null;
+ const fresh=[own,general].find(id=>id&&id!==before);
+ return fresh?{...done,collection_method:"charge_automatically",default_payment_method:fresh}:done;
+}
