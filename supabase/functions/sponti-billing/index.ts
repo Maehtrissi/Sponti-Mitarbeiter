@@ -1,16 +1,18 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import {createClient} from "npm:@supabase/supabase-js@2.117.2";
-import {addMonth,billingFields,coveredUntil,isCancelling,isEnded} from "./state.ts";
+import {addMonth,billingFields,coveredUntil,currentCard,isCancelling,isEnded,portalChange} from "./state.ts";
 // Standard-Tarif (CHF 15/Monat) über Stripe Billing.
 // Standard: monatliche Rechnung per E-Mail (zahlbar in 10 Tagen). Optional: Karte hinterlegen → automatische Abbuchung.
 // Anbieter und CRM: start (Abo anlegen, beginnt nach der Gratisphase), card (Checkout zum Hinterlegen einer Karte), card_remove.
-// Nur CRM: status (Stand von Stripe holen), gift_month (nächste Rechnung einen Monat später), pause, resume,
+//                   status (Stand von Stripe holen, auch Änderungen aus dem Kundenportal).
+// Nur Anbieter: portal (Stripe-Kundenportal: Abo, Rechnungen, Zahlungsmittel, Kündigung).
+// Nur CRM: gift_month (nächste Rechnung einen Monat später), pause, resume,
 //          end (auf Ende der laufenden Periode, AGB 7.7), undo_end.
 const ORIGINS=new Set(["https://sponti-switzerland.ch","https://www.sponti-switzerland.ch","https://maehtrissi.github.io","http://localhost:5173"]);
 const SITE="https://www.sponti-switzerland.ch";
 const PRICE_KEY="sponti_standard_chf15_monthly";
-const PROVIDER_ACTIONS=["start","card","card_remove"];
-const STAFF_ACTIONS=["status","gift_month","pause","resume","end","undo_end"];
+const PROVIDER_ACTIONS=["start","card","card_remove","status","portal"];
+const STAFF_ACTIONS=["gift_month","pause","resume","end","undo_end"];
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const cors=(o:string)=>({"access-control-allow-origin":ORIGINS.has(o)?o:SITE,"access-control-allow-headers":"authorization,apikey,content-type,x-client-info","access-control-allow-methods":"POST, OPTIONS","vary":"Origin"});
 const respond=(d:unknown,s=200,o="")=>new Response(JSON.stringify(d),{status:s,headers:{...cors(o),"content-type":"application/json","cache-control":"no-store"}});
@@ -22,6 +24,30 @@ async function stripe(key:string,path:string,form?:URLSearchParams,idem?:string)
  const d=await r.json().catch(()=>({}));
  if(!r.ok)throw new Error("Stripe "+r.status+" "+String(d?.error?.code||d?.error?.message||"error").slice(0,120));
  return d;
+}
+// Einstellungen des Kundenportals. Sie entstehen beim ersten Aufruf über die API, im Stripe-Dashboard ist nichts nötig.
+// Nur ein Tarif, deshalb kein Wechsel. Kündigen auf das Ende der bezahlten Periode (AGB 7.7).
+const PORTAL_VERSION="sponti_anbieter_v1";
+async function portalConfiguration(key:string):Promise<string>{
+ const list=await stripe(key,"billing_portal/configurations?active=true&limit=100");
+ // deno-lint-ignore no-explicit-any
+ const found=list?.data?.find((c:any)=>c.metadata?.sponti===PORTAL_VERSION);
+ if(found)return found.id;
+ const c=await stripe(key,"billing_portal/configurations",new URLSearchParams({
+  "metadata[sponti]":PORTAL_VERSION,
+  "business_profile[headline]":"Dein Standard-Tarif bei Sponti",
+  "business_profile[privacy_policy_url]":SITE+"/datenschutz",
+  "business_profile[terms_of_service_url]":SITE+"/agb",
+  default_return_url:SITE+"/anbieter.html",
+  "features[invoice_history][enabled]":"true",
+  "features[payment_method_update][enabled]":"true",
+  "features[customer_update][enabled]":"true",
+  "features[customer_update][allowed_updates][0]":"address",
+  "features[subscription_cancel][enabled]":"true",
+  "features[subscription_cancel][mode]":"at_period_end",
+  "features[subscription_update][enabled]":"false",
+ }),"sponti-billing-portal-"+PORTAL_VERSION);
+ return c.id;
 }
 Deno.serve(async req=>{
  const origin=req.headers.get("origin")||"";
@@ -43,6 +69,7 @@ Deno.serve(async req=>{
  // Wer darf für welchen Anbieter handeln?
  let providerId="";
  if(typeof body.provider_id==="string"&&uuid.test(body.provider_id)){
+  if(action==="portal")return respond({error:"Das Kundenportal öffnet nur der Anbieter selbst."},403,origin);
   const asUser=createClient(url,Deno.env.get("SUPABASE_ANON_KEY")!,{global:{headers:{authorization:"Bearer "+bearer}},auth:{persistSession:false,autoRefreshToken:false}});
   const {data:isEmployee}=await asUser.rpc("crm_is_employee");
   if(isEmployee!==true)return respond({error:"Nicht berechtigt"},403,origin);
@@ -65,10 +92,23 @@ Deno.serve(async req=>{
   return fields;
  };
  try{
-  if(staffAction){
+  if(action==="portal"){
+   if(!p.stripe_customer_id)return respond({error:"Es gibt noch kein Abo."},409,origin);
+   if(p.billing_subscription_id){
+    const path="subscriptions/"+encodeURIComponent(p.billing_subscription_id);
+    const sub=await stripe(key,path+"?expand[]=customer");
+    if(!isEnded(sub))await stripe(key,path,new URLSearchParams({"metadata[sponti_portal_pm]":currentCard(sub,sub.customer)||"none"}));
+   }
+   const session=await stripe(key,"billing_portal/sessions",new URLSearchParams({customer:p.stripe_customer_id,configuration:await portalConfiguration(key),return_url:SITE+"/anbieter.html?portal=zurueck",locale:"de"}));
+   if(!session.url)throw new Error("Keine Portal-URL");
+   return respond({url:session.url},200,origin);
+  }
+  if(staffAction||action==="status"){
    if(!p.billing_subscription_id)return respond({error:"Für diesen Anbieter läuft kein Abo."},409,origin);
    const path="subscriptions/"+encodeURIComponent(p.billing_subscription_id);
-   let sub=await stripe(key,path);
+   let sub=await stripe(key,path+"?expand[]=customer");
+   const change=portalChange(sub,sub.customer);
+   if(change)sub=await stripe(key,path,new URLSearchParams(change));
    if(action==="status"||isEnded(sub)){
     const fields=await store(sub);
     return action==="status"?respond({ok:true,...fields},200,origin):respond({error:"Das Abo ist bei Stripe bereits beendet."},409,origin);
