@@ -24,6 +24,13 @@ test('provider IDs, company and course selections stay distinct from customers',
   assert.throws(()=>contactPayload({...person,offer_type:''}));
   assert.throws(()=>contactPayload({...person,interest:'Unknown'}));
 });
+test('hidden providers stay live and the flag is never sent with a contact save',()=>{
+  const person=mapProvider({id:'0e8ccf9d-1b77-4a42-8c57-f0de53e3cc42',contact:'Tom',company:'Studio',email:'tom@example.org',category:'Yoga & Wellness',offer_type:'Beides',crm_status:'Live',hidden_at:'2026-12-29T12:00:00Z'});
+  assert.equal(person.hidden_at,'2026-12-29T12:00:00Z');
+  assert.equal(isApprovedProvider(person),true);
+  assert.equal('hidden_at' in contactPayload(person),false);
+  assert.equal(mapProvider({id:person.id}).hidden_at,null);
+});
 test('rejects invalid contact IDs and invalid email addresses',()=>{
   for(const id of ['customer:abc','provider:1','customer:1:extra','customer:9007199254740993']) assert.throws(()=>contactReference(id));
   const person=mapCustomer({id:1,Name:'Test',Email:'invalid'});
