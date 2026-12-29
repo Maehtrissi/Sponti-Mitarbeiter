@@ -8,7 +8,7 @@ type Course=Tables<'courses'>;
 type CourseBooking={id:string;course_id:string;guest_name:string;guest_email:string;guest_phone:string;quantity:number;total_chf:number;booking_status:string;payment_status:string;created_at:string};
 type GuestRequest={id:string;course_id:string;guest_name:string;guest_email:string;guest_phone:string;quantity:number;status:string;created_at:string};
 type Provider={id:string;company:string;crm_status:string;archived_at:string|null;location:string};
-const blank=(providerId='')=>({title:'',description:'',category:'kunst-handwerk',region:'zug',venue:'',starts_at:'',price:'0',seats:'1',booking_url:'',payment_link:'',provider_id:providerId,status:'draft',ticket_type:'',meeting_point:'',cancellation_policy:'',additional_info:'',accessibility:'',help_info:'',similar_experiences:''});
+const blank=(providerId='')=>({title:'',description:'',category:'kunst-handwerk',region:'zug',venue:'',starts_at:'',price:'0',seats:'1',booking_url:'',payment_link:'',provider_id:providerId,status:'draft',ticket_type:'',meeting_point:'',cancellation_policy:'',additional_info:'',accessibility:'',help_info:'',similar_experiences:'',for_kids:false,for_two:false});
 type Editor=ReturnType<typeof blank>&{id?:string};
 const date=(v:string)=>new Date(v).toLocaleString('de-CH',{timeZone:'Europe/Zurich',dateStyle:'medium',timeStyle:'short'});
 type CoursesProps={initialProviderId?:string;openNew?:boolean;assignExisting?:boolean};
@@ -108,6 +108,7 @@ function CourseList({initialProviderId='',openNew=false,assignExisting=false}:Co
  <label>Ticketart (z. B. mobiles Ticket)<input maxLength={200} value={editor.ticket_type} onChange={e=>setEditor({...editor,ticket_type:e.target.value})} placeholder="Mobiles Ticket / digitale Bestätigung"/></label>
  <label>Treffpunkt (falls abweichend)<input maxLength={1000} value={editor.meeting_point} onChange={e=>setEditor({...editor,meeting_point:e.target.value})} placeholder="Wo treffen sich die Teilnehmenden?"/></label>
  </div>
+ <div className="crm-chips" role="group" aria-label="Für wen passt der Kurs?"><strong style={{flexBasis:'100%'}}>Für wen passt der Kurs? (Schnellfilter auf der Website)</strong><label className="crm-chip"><input type="checkbox" checked={editor.for_kids} onChange={e=>setEditor({...editor,for_kids:e.target.checked})}/> Für Kinder</label><label className="crm-chip"><input type="checkbox" checked={editor.for_two} onChange={e=>setEditor({...editor,for_two:e.target.checked})}/> Zu zweit</label></div>
  <label>Stornierungsrichtlinien<textarea maxLength={3000} value={editor.cancellation_policy} onChange={e=>setEditor({...editor,cancellation_policy:e.target.value})} placeholder="Bis wann ist eine Stornierung möglich? Welche Bedingungen gelten?"/></label>
  <label>Weitere Infos<textarea maxLength={4000} value={editor.additional_info} onChange={e=>setEditor({...editor,additional_info:e.target.value})} placeholder="Was muss man mitbringen? Voraussetzungen, Kleidung, Hinweise …"/></label>
  <label>Barrierefreiheit<textarea maxLength={3000} value={editor.accessibility} onChange={e=>setEditor({...editor,accessibility:e.target.value})} placeholder="Zugang, Rollstuhl, Parkplätze, besondere Unterstützung …"/></label>
