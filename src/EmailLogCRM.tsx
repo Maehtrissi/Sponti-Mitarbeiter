@@ -6,7 +6,7 @@ type Row={source:string;kind:string;recipient:string|null;status:string;attempts
 const kinds:Record<string,string>={
  booking_confirmed:'Buchungsbestätigung',booking_confirmation:'Buchungsbestätigung',booking_cancelled:'Stornierung',course_reminder:'Kurserinnerung',reminder:'Kurserinnerung',
  course_cancelled:'Kursabsage',course_changed:'Kurs geändert',review_request:'Bewertungsanfrage',waitlist_offer:'Platz frei (Warteliste)',waitlist_expired:'Reservierung abgelaufen',
- waitlist_joined:'Neue Platzanfrage',account_deleted:'Konto gelöscht',newsletter_subscribed:'Newsletter-Anmeldung',account_live:'Konto live',free_phase_ending:'Gratisphase endet bald',free_phase_ended:'Gratisphase abgelaufen',
+ waitlist_joined:'Neue Platzanfrage',course_check:'Kurs prüfen (4 Tage vorher)',account_deleted:'Konto gelöscht',newsletter_subscribed:'Newsletter-Anmeldung',account_live:'Konto live',free_phase_ending:'Gratisphase endet bald',free_phase_ended:'Gratisphase abgelaufen',
  course_online:'Kurs online',new_booking:'Neue Buchung',provider_approval:'Partner-Mail',weekly_marketing:'Wöchentliche Kurstipps',customer:'Willkommen Kunde',provider:'Willkommen Anbieter'
 };
 const statusText:Record<string,[string,string]>={sent:['Versendet','ok'],pending:['Wartet','warn'],queued:['Wartet','warn'],processing:['Wird versendet','warn'],failed:['Fehlgeschlagen','bad'],error:['Fehlgeschlagen','bad'],skipped:['Übersprungen','neutral'],cancelled:['Abgebrochen','neutral']};
