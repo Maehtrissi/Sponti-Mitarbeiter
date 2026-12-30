@@ -1,5 +1,7 @@
 export type CRMContact = {id:string;kind:'customer'|'provider';name:string;email:string;phone:string;company:string;interest:string;channel:string;offer_type:string;status:string;message:string;source:string;created_at:string;archived_at?:string|null;website_url?:string;location?:string;agb_accepted?:boolean|null;agb_accepted_at?:string|null;agb_version?:string|null;media_consent?:boolean|null;media_consent_at?:string|null;commission_override_percent?:number|null;approved_at?:string|null;stripe_onboarding_complete?:boolean|null;stripe_transfers_enabled?:boolean|null;stripe_requirements_due?:number|null;stripe_checked_at?:string|null;stripe_account_id?:string|null;stripe_mode?:string|null;hidden_at?:string|null};
-export const categories = ['Yoga & Wellness','Kochen & Genießen','Kunst & Handwerk','Fotografie & Design','Tanz & Bewegung','Natur & Draußen','Etwas anderes'];
+export const categories = ['Yoga & Meditation','Pilates & Barre','Fitness & Spinning','Tanz','Töpfern & Kreatives','Kochen & Geniessen','Fotografie & Design','Natur & Draussen','Etwas anderes'];
+// Frühere Namen, die bei bestehenden Anbietern noch gespeichert sind.
+const formerCategories = ['Yoga & Wellness','Kochen & Genießen','Kunst & Handwerk','Tanz & Bewegung','Natur & Draußen'];
 export function contactReference(id:string) {
   const [kind,value,...extra] = id.split(':');
   if(extra.length || !value || !['customer','provider'].includes(kind)) throw new Error('Ungültiger Kontakt.');
@@ -23,7 +25,7 @@ export function contactPayload(contact:CRMContact, creating=false):Record<string
     if(!['','WhatsApp','E-Mail','Beides'].includes(contact.channel)) throw new Error('Ungültiger Kontaktkanal.');
     return {...common,Name:contact.name.trim(),Email:contact.email.trim(),Phone:contact.phone.trim(),Interest:contact.interest.trim(),ContactChannel:contact.channel||null,crm_message:contact.message.trim()};
   }
-  if(!contact.company.trim() || contact.company.length>200 || !categories.includes(contact.interest) || !['Einzelne Kurse','Mehrere Kurse','Beides'].includes(contact.offer_type)) throw new Error('Bitte Unternehmen, Kategorie und Kursangebot auswählen.');
+  if(!contact.company.trim() || contact.company.length>200 || ![...categories,...formerCategories].includes(contact.interest) || !['Einzelne Kurse','Mehrere Kurse','Beides'].includes(contact.offer_type)) throw new Error('Bitte Unternehmen, Kategorie und Kursangebot auswählen.');
   const location=contact.location?.trim()||'';
   if(location.length>300)throw new Error('Der Standort darf höchstens 300 Zeichen haben.');
   const website=contact.website_url?.trim()||'';

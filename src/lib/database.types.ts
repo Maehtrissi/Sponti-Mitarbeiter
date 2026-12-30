@@ -21,9 +21,15 @@ export type Database = {
         Relationships: []
       }
       crm_prospects: {
-        Row: { id: string; company: string; contact_name: string; email: string; phone: string; location: string; website: string; stage: string; next_contact: string | null; notes: string; created_at: string; updated_at: string }
-        Insert: { id?: string; company: string; contact_name?: string; email?: string; phone?: string; location?: string; website?: string; stage?: string; next_contact?: string | null; notes?: string; created_at?: string; updated_at?: string }
-        Update: { id?: string; company?: string; contact_name?: string; email?: string; phone?: string; location?: string; website?: string; stage?: string; next_contact?: string | null; notes?: string; created_at?: string; updated_at?: string }
+        Row: { id: string; company: string; contact_name: string; email: string; phone: string; location: string; website: string; stage: string; next_contact: string | null; notes: string; course: string; category: string; source: string; assignee: string; no_ads: boolean; provider_id: string | null; created_at: string; updated_at: string }
+        Insert: { id?: string; company: string; contact_name?: string; email?: string; phone?: string; location?: string; website?: string; stage?: string; next_contact?: string | null; notes?: string; course?: string; category?: string; source?: string; assignee?: string; no_ads?: boolean; provider_id?: string | null; created_at?: string; updated_at?: string }
+        Update: { id?: string; company?: string; contact_name?: string; email?: string; phone?: string; location?: string; website?: string; stage?: string; next_contact?: string | null; notes?: string; course?: string; category?: string; source?: string; assignee?: string; no_ads?: boolean; provider_id?: string | null; created_at?: string; updated_at?: string }
+        Relationships: []
+      }
+      crm_prospect_log: {
+        Row: { id: string; prospect_id: string; kind: string; body: string; happened_on: string; author: string; created_at: string }
+        Insert: { prospect_id: string; kind: string; body?: string; happened_on?: string }
+        Update: { body?: string }
         Relationships: []
       }
       homepage_featured_course: {
@@ -511,6 +517,8 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      crm_log_prospect: { Args: { p_id: string; p_kind: string; p_body: string; p_happened_on: string; p_stage: string; p_next_contact: string | null }; Returns: undefined }
+      crm_prospect_to_provider: { Args: { p_id: string; p_company: string; p_contact: string; p_email: string; p_phone: string; p_location: string; p_website: string; p_category: string; p_offer_type: string }; Returns: Json }
       crm_delete_archived_course: { Args: { p_course_id: string }; Returns: Json }
       crm_set_course_featured: { Args: { p_course_id: string; p_rank: number | null }; Returns: undefined }
       crm_delete_booking: { Args: { p_booking_id: string }; Returns: Json }

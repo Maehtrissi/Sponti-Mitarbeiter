@@ -219,6 +219,17 @@
 .crm .task-check strong { font-size: 15px; font-weight: 600; }
 .crm .completed strong { color: var(--muted); text-decoration: line-through; }
 
+/* ---- Akquise ---- */
+.crm .prospect-pills { margin: 14px 0 16px; }
+.crm .prospect-notes { margin: 14px 0; white-space: pre-line; overflow-wrap: anywhere; }
+.crm .prospect-entry { margin: 0 0 20px; padding: 16px 18px; background: var(--soft); border-radius: var(--radius); }
+.crm .prospect-entry h3 { margin-top: 0; }
+.crm .prospect-history { margin: 0; padding: 0; list-style: none; }
+.crm .prospect-history li { padding: 12px 0; border-top: 1px solid var(--line); }
+.crm .prospect-history p { margin: 2px 0 4px; white-space: pre-line; overflow-wrap: anywhere; }
+.crm .prospect-check { display: flex; align-items: center; gap: 10px; }
+.crm .crm-contact-meta .error-text { color: var(--bad); font-weight: 600; }
+
 /* ---- Kalender ---- */
 .crm .calendar { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); border: solid var(--line); border-width: 1px 0 0 1px; }
 .crm .calendar > * { border: solid var(--line); border-width: 0 1px 1px 0; }
