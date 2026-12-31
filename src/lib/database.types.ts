@@ -15,9 +15,9 @@ export type Database = {
   public: {
     Tables: {
       course_reviews: {
-        Row: {id:string;name:string;course:string;review:string;status:string;created_at:string;reply:string;replied_at:string|null;rating:number|null;course_id:string|null;provider_id:string|null;provider_name:string;subject:string}
+        Row: {id:string;name:string;course:string;review:string;status:string;created_at:string;reply:string;replied_at:string|null;rating:number|null;course_id:string|null;provider_id:string|null;provider_name:string;subject:string;provider_reply:string;provider_replied_at:string|null}
         Insert: {id?:string;name:string;course:string;review:string;status?:string;created_at?:string;reply?:string;replied_at?:string|null}
-        Update: {status?:string;reply?:string}
+        Update: {status?:string;reply?:string;provider_reply?:string;provider_replied_at?:string|null}
         Relationships: []
       }
       crm_prospects: {
