@@ -18,9 +18,9 @@ export function coursePayload(input:Record<string,unknown>,stored?:{category:str
  return {title,description,venue,booking_url,payment_link,category,region,status,starts_at:date.toISOString(),price:Math.round(price*100)/100,seats,provider_id,...extra};
 }
 
-/** Plattformgebühr für genau einen Platz: 20 % bei Preis unter CHF 20.00, sonst 15 %. Beträge in Rappen gerechnet. */
+/** Plattformgebühr für genau einen Platz: 20 % bei Preis bis und mit CHF 20.00, sonst 15 %. Beträge in Rappen gerechnet. */
 export function platformFee(priceChf:number){
  if(!Number.isFinite(priceChf)||priceChf<=0)return null;
- const cents=Math.round(priceChf*100),percent=cents<2000?20:15,fee=Math.round(cents*percent/100);
+ const cents=Math.round(priceChf*100),percent=cents<=2000?20:15,fee=Math.round(cents*percent/100);
  return {percent,feeChf:fee/100,providerChf:(cents-fee)/100};
 }
