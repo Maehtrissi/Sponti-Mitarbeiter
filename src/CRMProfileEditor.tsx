@@ -24,7 +24,7 @@ const provider:Field[]=[
 ];
 // Gleich wie im Kundenprofil auf der Website (profil.html)
 const categories=[['yoga-wellness','Yoga & Meditation'],['pilates-barre','Pilates & Barre'],['fitness-spinning','Fitness & Spinning'],['tanz-bewegung','Tanz'],['kunst-handwerk','Töpfern & Kreatives']];
-const regions=[['schweiz','Ganze Schweiz'],['zug','Zug'],['zuerich','Zürich'],['luzern','Luzern'],['aargau','Aargau'],['andere','Andere Regionen']];
+const regions=[['schweiz','Ganze Schweiz'],['zug','Zug'],['zuerich','Zürich'],['luzern','Luzern'],['aargau','Aargau'],['schwyz','Schwyz'],['solothurn','Solothurn'],['andere','Andere Regionen']];
 const days=[['mo','Montag'],['di','Dienstag'],['mi','Mittwoch'],['do','Donnerstag'],['fr','Freitag'],['sa','Samstag'],['so','Sonntag']];
 const times=[['morning','Vormittag'],['afternoon','Nachmittag'],['evening','Abend']];
 function string(value:unknown){return typeof value==='string'?value:''}
